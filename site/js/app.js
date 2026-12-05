@@ -326,6 +326,11 @@ const els = {
   hvTheorySummary: document.getElementById("hvTheorySummary"),
   ivConeWrap: document.getElementById("ivConeWrap"),
   ivConeLegend: document.getElementById("ivConeLegend"),
+  verdictCard: document.getElementById("verdictCard"),
+  verdictBody: document.getElementById("verdictBody"),
+  exampleBtn: document.getElementById("exampleBtn"),
+  introBox: document.getElementById("introBox"),
+  introClose: document.getElementById("introClose"),
   hvTheoryNote: document.getElementById("hvTheoryNote"),
   expiryNote: document.getElementById("expiryNote"),
   latestPrice: document.getElementById("latestPrice"),
@@ -788,6 +793,7 @@ async function onAnalyze() {
     return;
   }
   els.analyzeBtn.disabled = true;
+  if (els.verdictCard) els.verdictCard.hidden = true;
   setStatus("取得中…");
   els.volatilityCard.hidden = true;
   els.hvCard.hidden = true;
@@ -918,6 +924,7 @@ function ratio4(strike, price, itmWhen) {
 const fmtStrike = (v) => (Number.isInteger(v) ? String(v) : v.toFixed(2));
 
 function renderAll(t) {
+  band.itm = null;
   band.hvItm = null;
   band.ivhv = null;
   band.cond = null;
@@ -940,6 +947,7 @@ function renderAll(t) {
   renderPeriodCompare(t);
   renderConclusion(t);
   renderTopBand(t);
+  renderVerdict(t);
   syncSections();
 }
 
@@ -1408,6 +1416,7 @@ function renderMainAnalysis(t) {
   els.resultTypeLabel.textContent = `：${type.label}、権利行使価格${fmtStrike(todayStrike)}（比率${ratio4(todayStrike, closes[closes.length - 1], type.itmWhen)}）`;
   els.badge.textContent = analysis.badge;
   els.badge.className = "badge " + badgeLevelClass(analysis.badgeLevel);
+  band.itm = { level: analysis.badgeLevel, badge: analysis.badge, rate: analysis.overallItmProb }; // 結論カード用
   els.entryCount.textContent = analysis.entryCount.toLocaleString("ja-JP");
   els.itmCount.textContent = analysis.itmEntryCount.toLocaleString("ja-JP");
   els.totalItmDays.textContent = analysis.totalItmDays.toLocaleString("ja-JP");
@@ -2923,7 +2932,7 @@ function setupCellTip() {
 
 // ---- 画面の構成: 上に固定する帯・セクション・最低条件の表示・リスクのタブ ----
 // 帯に出す値。各描画関数が、計算のついでに置いていく(renderAllの最初にリセットする)
-const band = { hvItm: null, ivhv: null, cond: null, hvSigma: null, hvPos: null, buyLine: null };
+const band = { hvItm: null, ivhv: null, cond: null, hvSigma: null, hvPos: null, buyLine: null, itm: null };
 
 // セクション(3〜8。3は注文プランの再検討)の表示を、中のカードの表示状態に合わせる。ナビの項目も同じ。
 // 売り系だけのセクション(data-only="sell")は、買い系のときは出さない。
@@ -3447,6 +3456,7 @@ function renderBuyRisk(t, price, strike, asOfDate) {
     line: sel.line, mult: sel.mult, movePct: sel.movePct,
     riskLine: tbl.riskRow && !tbl.riskRow.alreadyOver ? tbl.riskRow.line : null,
     riskQty: tbl.riskRow ? tbl.riskRow.contracts : null,
+    pay: tbl.premium, selLoss: sel.optLoss, // 結論カード用(1株あたりの支払い・選んだ線での損失)
     riskNote: tbl.riskRow && tbl.riskRow.alreadyOver ? "over" : (capital > 0 && premium !== null && !tbl.riskRow ? "none" : null),
   };
   const ivSrc = tbl.iv === null ? "（IVを計算できません）"
@@ -3713,6 +3723,141 @@ function setupPlanJump() {
   for (const body of [els.planBody, els.buyPlanBody]) if (body) body.addEventListener("click", onClick);
 }
 
+
+// ---- 結論カード(初心者向け): 値動きの条件・過去の実績・損失の大きさ・プレミアムの水準を、◎○△×で1枚にまとめる ----
+// 取引を勧めるものではない(簡易的な目安)。各行から、詳しい区分へ移動できる。
+function renderVerdict(t) {
+  const card = els.verdictCard;
+  if (!card) return;
+  if (!t || !t.closesFull || !t.symbol) { card.hidden = true; return; }
+  const isSell = typeGroup(t.typeKey) === "sell";
+  const SIG = { good: "◎", ok: "○", warn: "△", ng: "×", na: "－", info: "●" };
+  const items = [];
+  const add = (kind, title, text, href, linkText) => items.push({ kind, title, text, href, linkText });
+  const usd = (v) => `${Math.round(v).toLocaleString("ja-JP")}ドル`;
+  // 1. 値動きの条件
+  const c = band.cond;
+  if (c) {
+    const base = `直近7営業日のうち、${c.down ? "下落" : "上昇"}${t.momentumThresholdPct}%以上の日が${c.hitDays}/7日`;
+    if (c.hitDays >= c.rec) add("good", "値動きの条件", `${base}（推奨の${c.rec}日以上）`, "#s1", "1 最低条件");
+    else if (c.hitDays >= 1) add("ok", "値動きの条件", `${base}（最低条件は満たす。推奨の${c.rec}日には届いていません）`, "#s1", "1 最低条件");
+    else add("ng", "値動きの条件", `${base}（最低条件を満たしていません）`, "#s1", "1 最低条件");
+  } else {
+    add("na", "値動きの条件", "計算できません（データが足りません）", "#s1", "1 最低条件");
+  }
+  // 2. 過去の実績
+  const it = band.itm;
+  if (it && it.rate !== null && it.rate !== undefined) {
+    const lv = it.level;
+    const kind = lv <= 1 ? "good" : lv <= 3 ? "ok" : lv === 4 ? "warn" : "ng";
+    add(kind, "過去の実績", `同じ条件で、過去に${isSell ? "売って" : "買って"}いたら、満期までに<b>${(it.rate * 100).toFixed(1)}%</b>の場面で、ITM（${isSell ? "損失の側" : "利益の側"}）に届きました（総合判定：${it.badge}）`, "#s3", SEC.past);
+  } else {
+    add("na", "過去の実績", "計算できません", "#s3", SEC.past);
+  }
+  // 3. 損失の大きさ(資金の2%)
+  const capital = riskCapital();
+  const allowed = capital * 0.02;
+  const qty = t.planQty > 0 ? Math.floor(t.planQty) : 1;
+  const riskHref = PAGE === "buy" ? "#sb7" : "#s7";
+  const qtyTxt = `${qty}枚${t.planQty > 0 ? "" : "（枚数が未入力のため1枚）"}`;
+  if (!(capital > 0)) {
+    add("na", "損失の大きさ", "「投資に回せるトータル資金額」を入れると、資金の2%以内かを判定します", riskHref, SEC.risk);
+  } else if (isSell) {
+    const prem = t.rrPremium > 0 ? t.rrPremium : null;
+    const lim = lastRisk && lastRisk.limitValue ? lastRisk.limitValue.toFixed(2) : null;
+    if (prem === null) add("na", "損失の大きさ", "受取プレミアム額を入れると判定します", riskHref, SEC.risk);
+    else if (t.rrVariant === "spread" && t.rrSpreadWidth > 0) {
+      const ml = (t.rrSpreadWidth - prem) * 100 * qty;
+      if (ml <= allowed) add("good", "損失の大きさ", `最大損失（${qtyTxt}で${usd(ml)}）でも、資金の2%（${usd(allowed)}）以内です`, riskHref, SEC.risk);
+      else add("ok", "損失の大きさ", `最大損失（${qtyTxt}で${usd(ml)}）は、資金の2%（${usd(allowed)}）を超えます。損切りの目安${lim ? `（買い戻し価格 ${lim}）` : ""}で手仕舞う前提です`, riskHref, SEC.risk);
+    } else {
+      add("warn", "損失の大きさ", `単体の売りは、損失に上限がありません。損切りの目安${lim ? `（買い戻し価格 ${lim}。${qtyTxt}で資金の2%＝${usd(allowed)}）` : "（資金の2%まで）"}を、先に決めておきます`, riskHref, SEC.risk);
+    }
+  } else {
+    const pay = payNetOf(t);
+    const br = lastBuyRisk;
+    if (!(pay > 0)) add("na", "損失の大きさ", "支払いプレミアム額を入れると判定します", riskHref, SEC.risk);
+    else {
+      const total = pay * 100 * qty;
+      if (total <= allowed) add("good", "損失の大きさ", `全損しても${usd(total)}（${qtyTxt}・資金の${(total / capital * 100).toFixed(1)}%）で、資金の2%以内です`, riskHref, SEC.risk);
+      else if (!br || br.selLoss === null || br.selLoss === undefined) add("na", "損失の大きさ", "手仕舞いの線を計算できません（スプレッドは、売り側の権利行使価格を入れてください）", riskHref, SEC.risk);
+      else if (br.selLoss * 100 * qty <= allowed) add("ok", "損失の大きさ", `全損すると資金の2%を超えますが、手仕舞いの線（ATR×${br.mult}、株価 ${br.line.toFixed(2)}）で手仕舞えば、損失は約${usd(br.selLoss * 100 * qty)}（${qtyTxt}）で、2%以内です`, riskHref, SEC.risk);
+      else add("ng", "損失の大きさ", `手仕舞いの線（ATR×${br.mult}）で手仕舞っても、損失が約${usd(br.selLoss * 100 * qty)}（${qtyTxt}）で、資金の2%（${usd(allowed)}）を超えます。枚数を減らすか、手仕舞いの線を近くにすることを検討します`, riskHref, SEC.risk);
+    }
+  }
+  // 4. プレミアムの水準(IV÷HV)
+  const iv = band.ivhv;
+  if (!iv) {
+    add("na", "プレミアムの水準", `${isSell ? "受取" : "支払い"}プレミアム額か、IVを入れると判定します`, "#s5", SEC.iv);
+  } else if (isSell) {
+    const note = iv.word === "高め" ? "受け取るプレミアムは多め。ただし、市場は大きな動きを見込んでいて、リスクも高め" : iv.word === "低め" ? "受け取るプレミアムは少なめ" : "標準的な水準";
+    add("info", "プレミアムの水準", `市場の見込み（IV）は、過去の値動き（HV）の${iv.ratio.toFixed(2)}倍で、${iv.word}です（${note}）`, "#s5", SEC.iv);
+  } else {
+    const w = iv.ratio >= 1.2 ? "割高" : iv.ratio <= 0.8 ? "割安" : "標準";
+    add(iv.ratio >= 1.2 ? "warn" : iv.ratio <= 0.8 ? "good" : "ok", "プレミアムの水準", `IVはHVの${iv.ratio.toFixed(2)}倍で、プレミアムは<b>${w}</b>です（買い手は、IVが高いほど割高）`, "#s5", SEC.iv);
+  }
+  const has = (k) => items.some((x) => x.kind === k);
+  const [word, cls] = has("ng") ? ["条件がそろっていない項目があります", "v-ng"]
+    : (has("warn") || has("na")) ? ["確認が必要な項目があります", "v-warn"] : ["主な条件はそろっています", "v-ok"];
+  els.verdictBody.innerHTML = `<div class="verdict-head"><span class="verdict-word ${cls}">${word}</span><span class="sub">◎○△×は、このツールの簡易的な目安です</span></div>`
+    + `<ul class="verdict-list">${items.map((x) => `<li><span class="sig sig-${x.kind}" aria-hidden="true">${SIG[x.kind]}</span><div><b>${x.title}</b>：${x.text} <a class="go" href="${x.href}">→「${x.linkText}」</a></div></li>`).join("")}</ul>`
+    + `<p class="sub" style="margin:8px 0 0">取引を勧めるものではありません。判断の材料のひとつとして、最終判断はご自身でしてください。－は、入力が足りず判定できない項目です。</p>`;
+  card.hidden = false;
+}
+
+// ---- お試しボタン(初心者向け): QQQ で分析し、空欄の項目に、例の値を入れる ----
+// 例の値: プレミアム＝HVから計算した理論価格、トータル資金額＝5万ドル(空欄のとき)、枚数＝1枚(空欄のとき)
+async function runExample() {
+  els.ticker.value = "QQQ";
+  await onAnalyze();
+  const t = activeTab();
+  if (!t || !t.closesFull) return;
+  const v = viewDataOf(t);
+  const price = v.closes[v.closes.length - 1];
+  const strike = effStrikeOf(t, price);
+  const T = t.windowDays / TRADING_DAYS_PER_YEAR;
+  const hv = computeHv(v.closes, t.windowDays);
+  const kind = OPTION_TYPES[t.typeKey].itmWhen === "above" ? "call" : "put";
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const filled = [];
+  if (hv) {
+    if (typeGroup(t.typeKey) === "sell") {
+      if (!(t.rrPremium > 0)) {
+        const K2 = t.rrVariant === "spread" && t.rrSpreadWidth > 0 ? (kind === "put" ? strike - t.rrSpreadWidth : strike + t.rrSpreadWidth) : null;
+        const p = positionValue({ kind, S: price, strikeSell: strike, strikeBuy: K2, T, ivSell: hv, ivBuy: hv });
+        if (p > 0.01) { t.rrPremium = r2(p); filled.push(`受取プレミアム ${t.rrPremium}`); }
+      }
+    } else if (!(t.rrPayPremium > 0)) {
+      const p = legWorth(kind, price, strike, buySecondStrike(t, strike), T, hv);
+      if (p > 0.01) { t.rrPayPremium = r2(p); filled.push(`支払いプレミアム ${t.rrPayPremium}`); }
+    }
+  }
+  if (!(riskCapital() > 0)) {
+    try { localStorage.setItem(RISK_CAPITAL_KEY, "50000"); } catch (e) { /* 保存できなくても続ける */ }
+    els.riskCapitalInput.value = 50000;
+    filled.push("トータル資金額 5万ドル");
+  }
+  if (!(t.planQty > 0)) { t.planQty = 1; filled.push("枚数 1枚"); }
+  persistState();
+  switchTab(activeTabId);
+  if (t.closesFull) renderAll(t);
+  setStatus(`QQQ の例で表示しました。${filled.length ? `空欄だった項目に、例の値を入れました（${filled.join("・")}。プレミアムは、HVから計算した理論価格です）。` : ""}結論カード（2 注文プランの下）を見てみましょう。`);
+  if (els.verdictCard && !els.verdictCard.hidden) els.verdictCard.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+const INTRO_KEY = "itm-tool-intro-hidden-v1";
+function setupBeginnerHelp() {
+  if (els.exampleBtn) els.exampleBtn.addEventListener("click", runExample);
+  if (els.introBox) {
+    let hidden = false;
+    try { hidden = localStorage.getItem(INTRO_KEY) === "1"; } catch (e) { /* 表示する */ }
+    els.introBox.hidden = hidden;
+    els.introClose.addEventListener("click", () => {
+      els.introBox.hidden = true;
+      try { localStorage.setItem(INTRO_KEY, "1"); } catch (e) { /* 保存できなくても閉じる */ }
+    });
+  }
+}
+
 function init() {
   initThemeBar("theme-bar");
   setupCellTip();
@@ -3723,6 +3868,7 @@ function init() {
   setupStatExplain();
   setupConeFocus();
   setupPlanJump();
+  setupBeginnerHelp();
 
   // 復元の優先順位: URLの共有パラメータ > 同一端末の保存状態 > 新規タブ
   const shareData = parseShareParam();

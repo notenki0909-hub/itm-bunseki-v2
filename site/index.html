@@ -47,6 +47,34 @@
     　この注文で良いか最終判断
   </div>
 
+  <div class="intro" id="introBox" hidden>
+    <div class="intro-head"><b>初めての方へ（3ステップ）</b><button type="button" class="btn-outline intro-close" id="introClose">閉じる</button></div>
+    <ol>
+      <li>「1 最低条件」の<b>「例（QQQ）で試す」</b>を押すと、入力例で結果まで表示されます。</li>
+      <li>「2 注文プラン」の下の<b>結論カード</b>で、4つの目安（◎○△×）を確認します。気になる項目は「→」から詳しい説明へ移動できます。</li>
+      <li>銘柄・満期日・権利行使価格・受取プレミアムを、ご自身の注文に変えて、同じように確認します（<b>必須</b>の印の欄から入れてください）。</li>
+    </ol>
+  </div>
+  <details class="glossary" id="glossary">
+    <summary>用語のかんたん説明（はじめての方へ）</summary>
+    <dl>
+      <dt>ITM（イン・ザ・マネー）</dt><dd>株価が権利行使価格を超えた（プットは下回った）状態。売りでは損失の側、買いでは利益の側です。</dd>
+      <dt>権利行使価格</dt><dd>オプションの基準になる価格。このツールでは「終値×比率」か、価格を直接入れて決めます。</dd>
+      <dt>プレミアム</dt><dd>オプションの値段（1株あたり）。売りは受け取り、買いは支払います。1枚＝100株分です。</dd>
+      <dt>満期日</dt><dd>オプションの期限。今日から満期日までの営業日数で、過去を調べます。</dd>
+      <dt>ITM発生率</dt><dd>過去に同じ条件でエントリーしていたら、満期までに一度でもITMに届いた割合。いちばん大事な「実際に起きたこと」の数字です。</dd>
+      <dt>集計期間</dt><dd>過去のどの期間のデータで数えるか（6ヶ月〜5年）。</dd>
+      <dt>HV（ヒストリカル・ボラティリティ）</dt><dd>最近、株価が実際にどれくらい荒く動いたか（年率%）。</dd>
+      <dt>IV（インプライド・ボラティリティ）</dt><dd>オプションの値段から逆算した、市場が見込む「これからの荒さ」。証券会社のオプションチェーンに出ています。</dd>
+      <dt>1σ（シグマ）</dt><dd>満期までに、約7割（68%）の確率で収まる値動きの幅の目安。</dd>
+      <dt>損益分岐点</dt><dd>満期に、損益がちょうどゼロになる株価。</dd>
+      <dt>スプレッド</dt><dd>売りと買いを組み合わせて、損失や費用を限定する注文（ブルプット・ベアコール・ブルコール・ベアプット）。</dd>
+      <dt>資金の2%</dt><dd>1回の取引で許せる損失の上限の目安（投資に回せる資金の2%）。</dd>
+      <dt>ATR（買いページ）</dt><dd>1日の値幅の平均。買いの「手仕舞いの線」の幅に使います。</dd>
+    </dl>
+    <p class="sub">画面の項目名で、点線の下線が付いているものは、クリックすると説明が出ます。</p>
+  </details>
+
   <details class="sec" id="s1" open>
     <summary><span class="t"><span class="n">1</span>最低条件：直近7営業日の値動き</span><span class="d">エントリーの前提です。満たさないときは「最低条件：満たしていません」と表示します（下の画面は、そのまま見られます）。ティッカーも、ここで入力します</span></summary>
     <div class="body">
@@ -58,6 +86,7 @@
           <div id="tickerHistoryDropdown" class="ticker-dropdown" hidden></div>
         </div>
         <button id="analyzeBtn" type="button">分析する</button>
+        <button id="exampleBtn" type="button" class="btn-outline example-btn" title="入力例(QQQ)で、結果まで表示します。空欄の項目に、例の値を入れます">例（QQQ）で試す</button>
         </div>
     <div id="latestPrice" class="latest-price" hidden></div>
     <div id="status"></div>
@@ -128,11 +157,11 @@
         </div>
         <p class="sub" style="margin:0 0 10px">注文の条件を、ここにまとめます。「ブルプットへ切替」などのボタンで、スプレッド注文（SP）と単体注文を切り替えられます。ティッカーは、一番上の「1 最低条件」で入力して、「分析する」を押してください。</p>
         <div class="form-row">
-        <div class="field">
+        <div data-req="must" class="field">
           <label for="typeSelect">取引タイプ</label>
           <select id="typeSelect"></select>
         </div>
-        <div class="field">
+        <div data-req="must" class="field">
           <label for="windowDateInput" data-note="オプションの満期日を、日付で入力します（日付の欄をクリックすると、カレンダーから選べます）。
   入力した日付までの営業日数が、分析の「判定期間」になります（例：満期日まで25営業日なら、判定期間は25営業日）。
   選べる範囲は、基準日（最新の終値の日）の5営業日後から、252営業日後（約1年）までです。
@@ -146,12 +175,12 @@
         </div>
         </div>
         <div class="form-row pair-row">
-          <div class="field">
+          <div data-req="must" class="field">
             <label for="ratioInput">権利行使価格の比率</label>
             <input id="ratioInput" type="number" step="0.01" min="0.01">
             <span class="field-hint" id="ratioEffHint"></span>
           </div>
-          <div class="field">
+          <div data-req="opt" class="field">
             <label for="rrSellStrikeInput" data-target="orderExplain"
               data-note="売り建てる側の権利行使価格です。証券会社のオプションチェーンで選んだ、実際の権利行使価格を入力します。
           、比率から決めた整数の権利行使価格を使います（比率は、その権利行使価格になるように合わせます。例：終値679.89×0.9＝611.90なら、権利行使価格を611にして、比率を0.8987に変えます）。入力した値は、注文の1行表示・損益分岐点・決済の目安・ストレステストなどの注文内容だけでなく、分析のITM確率（分析結果・HVの理論値・IVとHVの比較・推奨比率の逆算）にも使います。売りの権利行使価格を基準に、ITM（負け）になる確率を求めます。比率の欄を変えると、この入力は消えます。">売りの権利行使価格</label>
@@ -160,7 +189,7 @@
           </div>
         </div>
     <div class="form-row ord-strikes" data-only="sp">
-      <div class="field" data-only="sp">
+      <div data-req="must" class="field" data-only="sp">
         <label for="rrBuyStrikeInput" data-target="orderExplain"
           data-note="買い建てる側の権利行使価格です。ブルプット(プット)は売りより低い値、ベアコール(コール)は売りより高い値を入力します。
 売りと買いの権利行使価格を入力すると、その差額を「権利行使価格の差額」に自動で表示します。">買いの権利行使価格</label>
@@ -195,30 +224,32 @@
           <div class="field"><label for="rrPremBuyInput">買いのプレミアム（1株あたり）</label><input id="rrPremBuyInput" type="number" step="0.01" min="0" placeholder="例: 2.00"></div>
         </div>
       </div>
-      <div class="field" data-only="sell">
+      <div data-req="must" class="field" data-only="sell">
         <label for="rrPremiumInput" data-target="orderExplain"
           data-note="オプションの売り手として受け取るプレミアム額（1株あたりの合計額）です。
 スプレッドの場合は、差し引き後の正味の額（受取−支払い）を入力してください。
 損益分岐点・最大損失額などに使います。">受取プレミアム額</label>
         <input id="rrPremiumInput" type="number" step="0.01" min="0" placeholder="例: 1.20">
+        <span class="field-hint where-hint">どこを見る：証券会社のオプションチェーンで、その権利行使価格の、売値と買値の中間あたり（スプレッドは、差し引き後の正味）</span>
         <span class="field-hint" id="rrPremiumHint"></span>
       </div>
-      <div class="field" data-only="sell">
+      <div data-req="opt" class="field" data-only="sell">
         <label for="rrProfitRatioInput" data-target="orderExplain"
           data-note="受け取ったプレミアムのうち、反対売買（買い戻し）で何%を利益として確定させるつもりかを入力します（例: 80%＝2割を支払って決済）。
 未入力の場合は、講座の基準の80%（8割利確）で計算します。
 下の注文内容の1行表示（◯割利確）と、「決済の目安」の利確の支払い価格・利益額の計算に使います。">利確割合(%)</label>
         <input id="rrProfitRatioInput" type="number" step="1" min="0" max="100" placeholder="未入力=80%">
       </div>
-      <div class="field" data-only="sell">
+      <div data-req="opt" class="field" data-only="sell">
         <label for="rrIvSellInput" data-target="orderExplain"
           data-note="売り建てる側の権利行使価格のIV（年率%）です。証券会社のオプションチェーンで、その権利行使価格の行に出ているIVを入力してください。
 下の「IVとHVの比較」と、「株価が動いたときの現在値の目安（ストレステスト）」の計算に使います。
 空欄の場合は、入力した受取プレミアム額に合うIVをツールが逆算して使います（売り脚と買い脚は同じIVとみなします）。">IV（売り建て側）(%)</label>
         <input id="rrIvSellInput" type="number" step="0.1" min="0" placeholder="例: 38（空欄=自動）">
+        <span class="field-hint where-hint">どこを見る：オプションチェーンの「IV」の列。空欄でも、プレミアムから計算します</span>
       </div>
       <div data-only="sell">
-        <div class="field" data-only="sp">
+        <div data-req="opt" class="field" data-only="sp">
           <label for="rrIvBuyInput" data-target="orderExplain"
             data-note="買い建てる側（遠い方）の権利行使価格のIV（年率%）です。任意です。
 空欄の場合は、売り建て側と同じIVとして計算します（プットは遠い権利行使価格ほどIVが高くなる傾向があるため、入力すると精度が上がります）。
@@ -242,12 +273,12 @@
       </div>
     </div>
         <div class="form-row" data-only="sell">
-        <div class="field">
+        <div data-req="rec" class="field">
           <label for="riskCapitalInput">投資に回せるトータル資金額（ドル）</label>
           <input id="riskCapitalInput" type="number" step="100" min="0" placeholder="例: 50000">
           <span class="field-hint">1回の損切りの上限＝この2%</span>
         </div>
-        <div class="field">
+        <div data-req="rec" class="field">
           <label for="planQtyInput">発注する枚数</label>
           <input id="planQtyInput" type="number" step="1" min="1" placeholder="例: 2">
           <span class="field-hint">この枚数で、損失が資金の2%になる買い戻し価格を計算します。空欄でも、表で損切ラインを設定すると、2%以内に収まる最大枚数で計算します</span>
@@ -274,6 +305,11 @@
           </div>
           </div>
         </details>
+      </div>
+
+      <div id="verdictCard" class="card in-sec verdict-card" hidden>
+        <h3 style="margin:0 0 6px;font-size:15px">結論カード（4つの目安）</h3>
+        <div id="verdictBody"></div>
       </div>
 
       <div id="orderCard" class="card in-sec" hidden>

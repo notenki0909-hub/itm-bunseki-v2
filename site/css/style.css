@@ -566,3 +566,37 @@ details.mini#volDetails[hidden]{display:none}
 .period-min-note .period-min-ok{color:var(--gA, #16a34a);font-weight:700}
 .period-min-note .period-min-ng{color:var(--gradRed);font-weight:700}
 .bs-excl{color:var(--gradRed);font-weight:700}
+
+/* ---- 初心者向け: 結論カード・入力欄の印・用語・初めての方へ ---- */
+.verdict-card{border:2px solid var(--accent)}
+.verdict-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 6px}
+.verdict-word{font-size:17px;font-weight:800}
+.verdict-word.v-ok{color:#16a34a}
+.verdict-word.v-warn{color:var(--gradOrange)}
+.verdict-word.v-ng{color:var(--gradRed)}
+.verdict-list{list-style:none;margin:0;padding:0}
+.verdict-list li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);line-height:1.6;font-size:14px}
+.verdict-list .go{font-size:12.5px;white-space:nowrap;color:var(--accent)}
+.sig{flex:0 0 28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px}
+.sig-good{background:color-mix(in srgb,#16a34a 18%,transparent);color:#16a34a}
+.sig-ok{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.sig-warn{background:color-mix(in srgb,var(--gradOrange) 20%,transparent);color:var(--gradOrange)}
+.sig-ng{background:color-mix(in srgb,var(--gradRed) 18%,transparent);color:var(--gradRed)}
+.sig-na,.sig-info{background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted)}
+.field[data-req] > label::after{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:10.5px;line-height:17px;font-weight:700;vertical-align:1px}
+.field[data-req="must"] > label::after{content:"必須";background:color-mix(in srgb,var(--gradRed) 16%,transparent);color:var(--gradRed)}
+.field[data-req="rec"] > label::after{content:"推奨";background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.field[data-req="opt"] > label::after{content:"任意";background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted)}
+.where-hint{display:block;margin-top:2px}
+.field label[data-target],.stat[data-target] .stat-name{text-decoration:underline dotted;text-underline-offset:3px}
+.example-btn{margin-left:8px}
+.intro{margin:10px 0;padding:10px 14px;border:2px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,transparent);font-size:14px;line-height:1.7}
+.intro[hidden]{display:none}
+.intro-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.intro ol{margin:6px 0 0;padding-left:1.4em}
+.glossary{margin:10px 0;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 14px}
+.glossary summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
+.glossary dl{margin:6px 0;display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 14px;font-size:13.5px;line-height:1.6}
+.glossary dt{font-weight:700}
+.glossary dd{margin:0}
+@media (max-width:560px){.glossary dl{grid-template-columns:1fr}.glossary dd{margin-bottom:6px}}
