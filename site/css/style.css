@@ -600,3 +600,12 @@ details.mini#volDetails[hidden]{display:none}
 .glossary dt{font-weight:700}
 .glossary dd{margin:0}
 @media (max-width:560px){.glossary dl{grid-template-columns:1fr}.glossary dd{margin-bottom:6px}}
+
+/* エントリー日ごとのヒートマップ3種: 通常は折りたたみ、見出しをクリックで開く */
+details.fold{margin:14px 0 4px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+details.fold>summary.chart-title{cursor:pointer;margin:0;padding:9px 12px;list-style:none;display:flex;gap:8px;align-items:baseline}
+details.fold>summary.chart-title::-webkit-details-marker{display:none}
+details.fold>summary.chart-title::after{content:"▼ 開く";margin-left:auto;font-size:11.5px;font-weight:400;color:var(--accent);white-space:nowrap}
+details.fold[open]>summary.chart-title::after{content:"▲ 閉じる"}
+details.fold>.fold-note,details.fold>div:not(.fold-note){margin-left:12px;margin-right:12px}
+details.fold[open]{padding-bottom:10px}

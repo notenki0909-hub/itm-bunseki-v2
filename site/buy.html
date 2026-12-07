@@ -518,29 +518,35 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
     <div id="chartWrap"></div>
     <div class="hm-legend" id="dayProbLegend"></div>
 
-    <div class="chart-title" id="entryHeatmapTitle" data-target="entryHeatmapExplain"
-      data-note="集計期間内の取引開始日を1マスずつ時系列に並べ、その日から判定期間内でITMだった日数を色で表したものです（判定する深さを入力した場合は、その深さ以上のITMだった日数）。
+    <details class="fold" id="entryHeatmapTitleFold">
+      <summary id="entryHeatmapTitle" class="chart-title">エントリー日ごとの<span id="heatmapKind">ITM</span><span id="heatmapDepth"></span>状況（クリックすると日付を表示）</summary>
+      <div class="explain-box fold-note">集計期間内の取引開始日を1マスずつ時系列に並べ、その日から判定期間内でITMだった日数を色で表したものです（判定する深さを入力した場合は、その深さ以上のITMだった日数）。
 色は日数（絶対値）を7段階で表したもので、有利/不利の向きとは連動していません。
-上の「過去の営業日ごとのITM確率」の切替ボタンでOTM表示にすると、判定期間のうちOTMだった日数を判定期間に対する割合（%）で表し、クリックしたときは「◯%（◯日間）」の形で表示します。色はOTM率の7段階（0〜60%、60〜70%、70〜80%、80〜85%、85〜90%、90〜95%、95%以上）で、売りは暖色系、買いは寒色系です。">エントリー日ごとの<span id="heatmapKind">ITM</span><span id="heatmapDepth"></span>状況（クリックすると日付を表示）</div>
-    <div id="heatmapWrap"></div>
-    <div class="hm-legend" id="entryHeatmapLegend"></div>
+上の「過去の営業日ごとのITM確率」の切替ボタンでOTM表示にすると、判定期間のうちOTMだった日数を判定期間に対する割合（%）で表し、クリックしたときは「◯%（◯日間）」の形で表示します。色はOTM率の7段階（0〜60%、60〜70%、70〜80%、80〜85%、85〜90%、90〜95%、95%以上）で、売りは暖色系、買いは寒色系です。</div>
+      <div id="heatmapWrap"></div>
+      <div class="hm-legend" id="entryHeatmapLegend"></div>
+    </details>
 
-    <div class="chart-title" id="depthHeatmapTitle" data-target="depthHeatmapExplain"
-      data-note="上の「エントリー日ごとのITM状況」が日数を表すのに対し、こちらは深さを表します。
+    <details class="fold" id="depthHeatmapTitleFold">
+      <summary id="depthHeatmapTitle" class="chart-title">エントリー日ごとの最大ITM深さ（クリックすると日付を表示）</summary>
+      <div class="explain-box fold-note">上の「エントリー日ごとのITM状況」が日数を表すのに対し、こちらは深さを表します。
 各エントリー日から判定期間内に、終値が権利行使価格から最も深く入った割合(%)を色で示します（プット系は下回った分、コール系は上回った分。一度もITMにならなかった日は0%）。
 「一瞬だけ深く入った日」と「浅いまま長く続いた日」を区別できます。
 色は%の絶対値で、売りは深いほど不利(紫に近い)、買いは深いほど有利(赤に近い)という向きです。
 「判定する深さ」を入力している場合は、その深さ以上に届いた日に枠線が付きます。
-マスをクリックすると、日付と、最大ITM深さ・最大OTM深さのそれぞれの値(%)、最大になった日付とエントリーから何営業日後かが表示されます(どちらが先に起きたかを見るため)。">エントリー日ごとの最大ITM深さ（クリックすると日付を表示）</div>
-    <div id="depthHeatmapWrap"></div>
-    <div class="hm-legend" id="depthHeatmapLegend"></div>
+マスをクリックすると、日付と、最大ITM深さ・最大OTM深さのそれぞれの値(%)、最大になった日付とエントリーから何営業日後かが表示されます(どちらが先に起きたかを見るため)。</div>
+      <div id="depthHeatmapWrap"></div>
+      <div class="hm-legend" id="depthHeatmapLegend"></div>
+    </details>
 
-    <div class="chart-title" id="otmHeatmapTitle" data-target="otmHeatmapExplain"
-      data-note="「最大ITM深さ」の逆で、各エントリー日から判定期間内に、終値が権利行使価格からOTM側(プット系は上、コール系は下)に最も深く離れた割合(%)を色で示します。一度もOTMにならなかった日は0%です。
+    <details class="fold" id="otmHeatmapTitleFold">
+      <summary id="otmHeatmapTitle" class="chart-title">エントリー日ごとの最大OTM深さ（クリックすると日付を表示）</summary>
+      <div class="explain-box fold-note">「最大ITM深さ」の逆で、各エントリー日から判定期間内に、終値が権利行使価格からOTM側(プット系は上、コール系は下)に最も深く離れた割合(%)を色で示します。一度もOTMにならなかった日は0%です。
 色は%の絶対値で、段階は最大ITM深さと同じです。色の向きは、売り(プット売・コール売)のOTMは暖色系(深いほど赤)、買い(コール買・プット買)のOTMは寒色系(深いほど紫)です。
-マスをクリックすると、日付と、最大ITM深さ・最大OTM深さのそれぞれの値(%)、最大になった日付とエントリーから何営業日後かが表示されます(どちらが先に起きたかを見るため)。">エントリー日ごとの最大OTM深さ（クリックすると日付を表示）</div>
-    <div id="otmHeatmapWrap"></div>
-    <div class="hm-legend" id="otmHeatmapLegend"></div>
+マスをクリックすると、日付と、最大ITM深さ・最大OTM深さのそれぞれの値(%)、最大になった日付とエントリーから何営業日後かが表示されます(どちらが先に起きたかを見るため)。</div>
+      <div id="otmHeatmapWrap"></div>
+      <div class="hm-legend" id="otmHeatmapLegend"></div>
+    </details>
 
     <p style="margin:14px 0 0"><button id="openDetailBtn" type="button" class="btn-outline">詳細マトリクスを別ページで見る（元Excel形式）</button></p>
   </div>
