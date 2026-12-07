@@ -483,6 +483,18 @@ function activeTab() {
   return tabs.find((t) => t.id === activeTabId) || null;
 }
 
+// 取引タイプごとの、値動き条件の初期値(方向と変化率)。直近7営業日中の該当日数は、全タイプ3日
+//   プット売: 下落5% / コール売: 上昇5% / コール買: 下落10% / プット買: 上昇10%
+function defaultMomentumOf(typeKey) {
+  const itmWhen = OPTION_TYPES[typeKey].itmWhen;
+  const isBuy = typeKey.endsWith("_buy");
+  const isCall = itmWhen === "above";
+  return {
+    direction: isBuy === isCall ? "down" : "up",
+    thresholdPct: isBuy ? 10 : 5,
+  };
+}
+
 function newTabState() {
   return {
     id: nextTabId++,
@@ -503,8 +515,8 @@ function newTabState() {
     conditionMode: "countWithin7", // 既定は「直近7営業日中の該当日数」(最低条件の判定と同じ見方)
     momentumLookback: DEFAULT_MOMENTUM_LOOKBACK,
     minMatchDays: 3,
-    momentumDirection: "down",
-    momentumThresholdPct: 5,
+    momentumDirection: defaultMomentumOf(PAGE_TYPES[0]).direction,
+    momentumThresholdPct: defaultMomentumOf(PAGE_TYPES[0]).thresholdPct,
     rrVariant: "naked",
     rrDepth: null,
     rrBeBase: false, // 買いページ: 損益分岐点(権利行使価格＋支払いプレミアム)を、判定の基準にする
@@ -3895,7 +3907,12 @@ function init() {
   });
   els.typeSelect.addEventListener("change", () => {
     els.ratioInput.value = OPTION_TYPES[els.typeSelect.value].ratio;
-    if (PAGE === "buy") els.momentumDirectionSelect.value = OPTION_TYPES[els.typeSelect.value].itmWhen === "above" ? "down" : "up";
+    // 取引タイプを変えたら、値動き条件(方向・変化率・該当日数)も、そのタイプの初期値に戻す
+    const dm = defaultMomentumOf(els.typeSelect.value);
+    els.momentumDirectionSelect.value = dm.direction;
+    els.momentumThresholdInput.value = dm.thresholdPct;
+    els.minMatchDaysInput.value = 3;
+    els.conditionModeSelect.value = "countWithin7";
     els.rrSellStrikeInput.value = ""; // 取引タイプが変わると、入力した売りの権利行使価格は意味が変わるため消す
     onFormChange();
   });
