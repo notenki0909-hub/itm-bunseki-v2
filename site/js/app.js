@@ -1853,7 +1853,7 @@ const SHARES_PER_CONTRACT_ORDER = 100;
 
 // 売り系の「決済の目安」と「満期日の候補」を描画する(講座のルールをそのまま数字にしたもの)。
 //  - 利確: 受取プレミアムの利確割合(基準8割)を残す=買い戻しの指値は 受取×(1−利確割合)
-//  - ロスカット: 受取プレミアムの1.9〜2倍の逆指値(発動時の損失は受取プレミアム分に近い額)
+//  - ロスカット: 受取プレミアムの1.9〜2倍、もしくはトータル投資資金の2%まで(低いほう)の逆指値
 //  - 満期日の候補: 基準日から30〜45暦日後の金曜。2週間(10営業日)前に利確か継続かを判断、3営業日前までに決済
 // プレミアムは1株あたりの額。受取プレミアム未入力のときは、金額の項目を「―」にする。
 function renderOrderExit(t, asOfDate) {
@@ -1862,8 +1862,32 @@ function renderOrderExit(t, asOfDate) {
   const hasPremium = premium !== null && premium >= 0;
   const money = (v) => v.toFixed(2);
   const perContract = (v) => (v * SHARES_PER_CONTRACT_ORDER).toLocaleString("ja-JP", { maximumFractionDigits: 2 });
+  const usdOf = (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 0 });
   const noInput = "受取プレミアム額を入力すると表示";
   const ratioNote = t.rrProfitRatio === null ? `（利確割合が未入力のため、講座の基準${DEFAULT_PROFIT_PERCENT}%で計算）` : "";
+
+  // ロスカットの逆指値: 受取プレミアムの1.9〜2倍、もしくは、トータル投資資金の2%まで(どちらか低いほう)。
+  // 資金の2%の上限は、トータル資金額と発注枚数が入っているときだけ使う。
+  const capital = riskCapital();
+  const qtyOrder = t.planQty > 0 ? Math.floor(t.planQty) : null;
+  const allowed = capital > 0 ? capital * RISK_PCT : null;
+  const capLoss = allowed !== null && qtyOrder !== null && qtyOrder >= 1 ? allowed / (SHARES_PER_CONTRACT_ORDER * qtyOrder) : null; // 1株あたりの損失の上限
+  const capPrice = hasPremium && capLoss !== null ? premium + capLoss : null; // 損失が資金の2%になる買い戻し価格
+  let stopLo = hasPremium ? premium * STOP_MULTIPLE_MIN : null;
+  let stopHi = hasPremium ? premium * STOP_MULTIPLE_MAX : null;
+  let capApplied = false;
+  if (capPrice !== null) {
+    if (capPrice < stopHi - 1e-9) capApplied = true;
+    stopLo = Math.min(stopLo, capPrice);
+    stopHi = Math.min(stopHi, capPrice);
+  }
+  const rangeText = (a, b, f) => (Math.abs(a - b) < 0.005 ? f(a) : `${f(a)}〜${f(b)}`);
+  const stopSub = !hasPremium ? noInput
+    : capPrice === null
+      ? `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（トータル資金額と枚数を入力すると、資金の${RISK_PCT * 100}%までの上限も反映）`
+      : capApplied
+        ? `損失が資金の${RISK_PCT * 100}%（${usdOf(allowed)}ドル）になる買い戻し価格（${qtyOrder}枚）が、受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍より低いため、こちらを優先`
+        : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（資金の${RISK_PCT * 100}%＝${money(capPrice)}以内に収まっています）`;
 
   const items = [
     {
@@ -1880,14 +1904,14 @@ function renderOrderExit(t, asOfDate) {
     },
     {
       name: "ロスカットの目安となる逆指値",
-      value: hasPremium ? `${money(premium * STOP_MULTIPLE_MIN)}〜${money(premium * STOP_MULTIPLE_MAX)}` : "―",
-      sub: hasPremium ? `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍` : noInput,
-      note: "ロスカット（損切り）を逆指値の注文で出すときの価格の目安です。講座の基準は、受取プレミアムの1.9〜2倍です。\n現在値がこの価格を超えたときに、買い戻しの注文が出ます。\n逆指値は、発動した後に指定価格より不利な価格で約定することがあります。\nロスカットを入れるかどうか、倍率を何倍にするかは、ご自身のリスク許容度で決めてください。",
+      value: hasPremium ? rangeText(stopLo, stopHi, money) : "―",
+      sub: stopSub,
+      note: "ロスカット（損切り）を逆指値の注文で出すときの価格の目安です。講座の基準は、受取プレミアムの1.9〜2倍、もしくは、トータル投資資金の2%までです（どちらか低いほう）。\n資金の2%の上限は、トータル資金額と発注枚数を入力しているときに反映されます（損失が資金の2%になる買い戻し価格＝受取プレミアム＋資金の2%÷（100株×枚数））。\n現在値がこの価格を超えたときに、買い戻しの注文が出ます。\n逆指値は、発動した後に指定価格より不利な価格で約定することがあります。\nロスカットを入れるかどうか、倍率を何倍にするかは、ご自身のリスク許容度で決めてください。",
     },
     {
       name: "ロスカット時の損失額",
-      value: hasPremium ? `${money(premium * (STOP_MULTIPLE_MIN - 1))}〜${money(premium * (STOP_MULTIPLE_MAX - 1))}` : "―",
-      sub: hasPremium ? `100株(1契約)で${perContract(premium * (STOP_MULTIPLE_MIN - 1))}〜${perContract(premium * (STOP_MULTIPLE_MAX - 1))}ドル` : noInput,
+      value: hasPremium ? rangeText(stopLo - premium, stopHi - premium, money) : "―",
+      sub: hasPremium ? `100株(1契約)で${rangeText((stopLo - premium) * SHARES_PER_CONTRACT_ORDER, (stopHi - premium) * SHARES_PER_CONTRACT_ORDER, (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 2 }))}ドル` : noInput,
       note: "逆指値の価格で決済できた場合の損失額（1株あたり）です。逆指値の価格−受取プレミアム。\n2倍で決済すると、受け取ったプレミアムと同じ額の損失になります。\n実際の約定価格がずれた場合は、この額と異なります。手数料は含みません。",
     },
   ];
