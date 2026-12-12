@@ -662,3 +662,7 @@ body[data-view="simple"] :is(#s2b,#s3,#s4,#s5,#s6):not([open])>summary::after{co
 .stat{max-width:100%}
 .stat .stat-sub{overflow-x:auto}
 details.sec>summary .d .d-lead{color:var(--fg);font-size:13.5px;font-weight:700}
+.flow .flow-simple{display:none}
+body[data-view="simple"] .flow .flow-simple{display:block}
+body[data-view="simple"] .flow .flow-full{display:none}
+.flow .flow-note{color:var(--muted)}
