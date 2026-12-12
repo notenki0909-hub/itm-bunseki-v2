@@ -388,13 +388,16 @@ export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, it
  * @param {{date:string, hv:number}[]} p.points 古い順。最後がいま
  * @param {number} p.median 中央値(割合)
  */
-export function renderHvHistoryChart({ points, median }) {
-  const w = 640;
-  const h = 250;
-  const padL = 46;
-  const padR = 22;
-  const padT = 16;
-  const padB = 34;
+export function renderHvHistoryChart({ points, median, narrow = false }) {
+  // narrow=true は、スマホの幅向け(横の寸法を小さくして描くので、文字が縮まない)
+  const w = narrow ? 360 : 640;
+  const h = narrow ? 240 : 250;
+  const padL = narrow ? 38 : 46;
+  const padR = narrow ? 10 : 22;
+  const padT = narrow ? 24 : 16;
+  const padB = narrow ? 30 : 34;
+  const axisFont = narrow ? 11 : 10;
+  const markFont = narrow ? 11 : 10.5;
   const n = points.length;
   const values = points.map((q) => q.hv);
   const maxV = Math.max(...values);
@@ -410,13 +413,13 @@ export function renderHvHistoryChart({ points, median }) {
   for (let i = 0; i <= 4; i++) {
     const v = (yMax * i) / 4;
     grid += `<line x1="${padL}" y1="${f(y(v))}" x2="${w - padR}" y2="${f(y(v))}" stroke="var(--line)" stroke-width="1"/>`
-      + `<text x="${padL - 6}" y="${f(y(v) + 3)}" font-size="10" text-anchor="end" fill="var(--muted)">${pct(v)}</text>`;
+      + `<text x="${padL - 6}" y="${f(y(v) + 3)}" font-size="${axisFont}" text-anchor="end" fill="var(--muted)">${pct(v)}</text>`;
   }
 
   // 日付の目盛り(5か所)
   let xlabels = "";
   for (const i of [0, Math.round((n - 1) / 4), Math.round((n - 1) / 2), Math.round(((n - 1) * 3) / 4), n - 1]) {
-    xlabels += `<text x="${f(x(i))}" y="${h - 14}" font-size="10" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}" fill="var(--muted)">${points[i].date.slice(0, 7)}</text>`;
+    xlabels += `<text x="${f(x(i))}" y="${h - (narrow ? 10 : 14)}" font-size="${axisFont}" text-anchor="${i === 0 ? "start" : i === n - 1 ? "end" : "middle"}" fill="var(--muted)">${points[i].date.slice(0, 7)}</text>`;
   }
 
   const line = points.map((q, i) => `${f(x(i))},${f(y(q.hv))}`).join(" ");
@@ -426,22 +429,28 @@ export function renderHvHistoryChart({ points, median }) {
 
   // 中央値(ふだんの水準)
   const med = `<line x1="${padL}" y1="${f(y(median))}" x2="${w - padR}" y2="${f(y(median))}" stroke="var(--muted)" stroke-width="1.2" stroke-dasharray="5 4"/>`
-    + `<text x="${padL + 6}" y="${f(y(median) - 5)}" font-size="10.5" fill="var(--muted)">ふだん（中央値）${pct(median)}</text>`;
+    + `<text x="${padL + 6}" y="${f(y(median) - 5)}" font-size="${markFont}" stroke="var(--info,var(--field))" stroke-width="3" stroke-linejoin="round" paint-order="stroke" fill="var(--muted)">ふだん（中央値）${pct(median)}</text>`;
 
   // 最大・最小・いま
   const iMax = values.indexOf(maxV);
   const iMin = values.indexOf(minV);
   const dot = (i, color, r) => `<circle cx="${f(x(i))}" cy="${f(y(values[i]))}" r="${r}" fill="${color}"/>`;
   const dateShort = (i) => points[i].date.slice(5);
-  const anchorFor = (i) => (i > n * 0.8 ? "end" : i < n * 0.1 ? "start" : "middle");
-  const dx = (i) => (i > n * 0.8 ? -6 : i < n * 0.1 ? 6 : 0);
+  // 狭い幅では文字の割合が大きいので、端に寄せる範囲を広げる
+  const rightFrom = narrow ? 0.75 : 0.8;
+  const leftTo = narrow ? 0.2 : 0.1;
+  const anchorFor = (i) => (i > n * rightFrom ? "end" : i < n * leftTo ? "start" : "middle");
+  const dx = (i) => (i > n * rightFrom ? -6 : i < n * leftTo ? 6 : 0);
   let marks = "";
   marks += dot(iMin, "var(--gradLightBlue)", 4)
-    + `<text x="${f(x(iMin) + dx(iMin))}" y="${f(y(minV) + 15)}" font-size="10.5" text-anchor="${anchorFor(iMin)}" fill="var(--fg)">最小 ${pct(minV)}（${dateShort(iMin)}）</text>`;
+    + `<text x="${f(x(iMin) + dx(iMin))}" y="${f(y(minV) + 15)}" font-size="${markFont}" text-anchor="${anchorFor(iMin)}" fill="var(--fg)">最小 ${pct(minV)}（${dateShort(iMin)}）</text>`;
   marks += dot(iMax, "var(--gradRed)", 4);
   // 最大が「いま」に近いときは、ラベルを省き(「いま」のラベルと重なるため)、赤い点は黒い点と重ねる
   if (iMax < n - 3) {
-    marks += `<text x="${f(x(iMax) + dx(iMax))}" y="${f(y(maxV) - 8)}" font-size="10.5" text-anchor="${anchorFor(iMax)}" fill="var(--fg)">最大 ${pct(maxV)}（${dateShort(iMax)}）</text>`;
+    // 狭い幅: 「いま」の文字と近いときは、最大の文字を上へ逃がす
+    let maxTextY = y(maxV) - 8;
+    if (narrow && iMax > n * 0.4) maxTextY = Math.max(11, Math.min(maxTextY, y(values[n - 1]) - 8 - 14));
+    marks += `<text x="${f(x(iMax) + dx(iMax))}" y="${f(maxTextY)}" font-size="${markFont}" text-anchor="${anchorFor(iMax)}" fill="var(--fg)">最大 ${pct(maxV)}（${dateShort(iMax)}）</text>`;
   }
   const last = n - 1;
   marks += dot(last, "var(--fg)", 4.5)

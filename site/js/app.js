@@ -1040,6 +1040,18 @@ function hvCompareBlockHtml(t, closes, dates, days) {
     + `<div class="hv-history-note">満期が長いほど、動く幅（1σ）が大きくなり、ITMの確率が上がります（1σ＝HV×√(満期の営業日数÷252)）。HVは固定なので、変わるのは「満期までの長さ」だけです。</div></div>`;
 }
 
+function hvHistorySvg(days) {
+  const t = activeTab();
+  if (!t || !t.closesFull) return "";
+  const { closes, dates } = viewDataOf(t);
+  const series = computeHvSeries(closes, days, 252);
+  const pos = hvPosition(closes, days);
+  if (series.length < 2 || !pos) return "";
+  const start = closes.length - series.length;
+  const points = series.map((hv, i) => ({ date: dates[start + i], hv }));
+  return renderHvHistoryChart({ points, median: pos.median, narrow: narrowScreen.matches });
+}
+
 // HVカードをクリックしたときの説明欄に添える、過去1年のHVの推移グラフ(その期間のHV)。
 // 過去1年の毎日について「その日までの直近days営業日のHV」を並べた折れ線。
 function hvHistoryChartHtml(days) {
@@ -1049,10 +1061,8 @@ function hvHistoryChartHtml(days) {
   const series = computeHvSeries(closes, days, 252);
   const pos = hvPosition(closes, days);
   if (series.length < 2 || !pos) return "";
-  const start = closes.length - series.length;
-  const points = series.map((hv, i) => ({ date: dates[start + i], hv }));
   return `<div class="hv-history"><div class="hv-history-title">過去1年の「直近${days}営業日のHV」の推移</div>`
-    + renderHvHistoryChart({ points, median: pos.median })
+    + `<div class="hv-chart-box" data-days="${days}">${hvHistorySvg(days)}</div>`
     + `<div class="hv-history-note">毎日の「その日までの直近${days}営業日のHV」を、約${series.length}日分並べた折れ線です。黒い点がいま、赤い点が過去1年の最大、青い点が最小、灰色の点線が中央値（ふだんの水準）です（最大がいまに近いときは、赤い点は黒い点と重なります）。線がふだん（点線）より上にあるほど、荒れている時期です。</div></div>`
     + hvCompareBlockHtml(t, closes, dates, days);
 }
@@ -1228,6 +1238,7 @@ function drawDayProb() {
 }
 narrowScreen.addEventListener("change", () => {
   drawDayProb();
+  document.querySelectorAll(".hv-chart-box").forEach((box) => { box.innerHTML = hvHistorySvg(Number(box.dataset.days)); });
   if (lastCone) drawCone(lastCone.t, lastCone.iv);
 });
 function setupConeFocus() {
