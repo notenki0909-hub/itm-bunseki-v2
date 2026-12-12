@@ -405,6 +405,7 @@ const els = {
   matchedProb: document.getElementById("matchedProb"),
   todayCondBanner: document.getElementById("todayCondBanner"),
   todayAllBanner: document.getElementById("todayAllBanner"),
+  todaySimpleBox: document.getElementById("todaySimpleBox"),
 
   orderCard: document.getElementById("orderCard"),
   ratioCard: document.getElementById("ratioCard"),
@@ -1566,6 +1567,7 @@ function renderConditionCard(t) {
   }
 
   renderTodayBanners(todayMatches);
+  renderTodaySimple(todayMatches, depthSuffixOf(t));
 
   renderConditionMatrix(t, closes, type, thresholdFrac);
   els.condMatrixBlock.hidden = false;
@@ -1583,15 +1585,30 @@ function renderTodayBanners(todayMatches) {
     el.hidden = false;
   };
   if (todayMatches === null) {
-    show(cond, "off", "本日はこの条件に：", "データ不足", "");
+    show(cond, "off", "本日はエントリー条件に：", "データ不足", "");
     all.hidden = true;
   } else if (todayMatches) {
-    show(cond, "on", "本日はこの条件に：", "該当する", "本日の参考は、この「条件に当てはまった日だけ」の実績です。");
+    show(cond, "on", "本日はエントリー条件に：", "該当する", "本日の参考は、この「条件に当てはまった日だけ」の実績です。");
     all.hidden = true;
   } else {
-    show(cond, "off", "本日はこの条件に：", "該当しない", "本日は条件の外です。上の「全エントリー日」の実績を参考にしてください。");
+    show(cond, "off", "本日はエントリー条件に：", "該当しない", "本日は条件の外です。上の「全エントリー日」の実績を参考にしてください。");
     show(all, "on", "本日の条件に：", "該当", "本日はエントリー条件に当てはまらないため、こちらを参考にします（条件に当てはまった日も、当てはまらない日も含む、全部の日の実績です）。");
   }
+}
+
+// かんたん表示(結論カードの上): 本日の状況に合うほうの実績の割合を1つだけ出す。
+// 該当する日は「条件に当てはまった日だけ」、該当しない日は「全エントリー日」の割合。
+function renderTodaySimple(todayMatches, dep) {
+  const box = els.todaySimpleBox;
+  if (!box) return;
+  const value = todayMatches === null ? "―" : (todayMatches ? els.matchedProb : els.overallProb).textContent;
+  const basis = todayMatches === null ? "データ不足のため、判定できません"
+    : todayMatches ? "本日はエントリー条件に<b>該当する</b>ため、条件に当てはまった日だけの実績です"
+      : "本日はエントリー条件に<b>該当しない</b>ため、全エントリー日の実績です";
+  box.innerHTML = `<div class="today-main">本日の条件でエントリーした場合</div>`
+    + `<div class="today-main">ITM${dep}発生エントリー数の割合：<b>${value}</b></div>`
+    + `<div class="today-sub">${basis}</div>`;
+  box.hidden = false;
 }
 
 // 「エントリー条件で絞り込み」の、直近7営業日の詳細マトリクス。
