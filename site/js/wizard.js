@@ -37,13 +37,15 @@ function steps(page) {
     },
     {
       title: "満期日と権利行使価格を入れてください",
-      desc: "権利行使価格は、証券会社のオプション表で選んだ価格です。買いの権利行使価格の欄があるときは、2つとも入れてください。",
+      desc: page === "buy"
+        ? "権利行使価格は、証券会社のオプション表で選んだ価格です。売り側の権利行使価格の欄があるときは、必ず入れてください。上の欄は、空欄のとき下に出る値を使います。"
+        : "権利行使価格は、証券会社のオプション表で選んだ価格です。買いの権利行使価格の欄があるときは、2つとも入れてください。",
       descNaked: "権利行使価格は、証券会社のオプション表で選んだ価格です。空欄のときは、欄の下に出る値を使います。",
       els: () => [field("windowDateInput"), field("rrSellStrikeInput"), field("rrBuyStrikeInput")],
       check: () => {
         if (!isSpread()) return "";
         if (!(num("rrSellStrikeInput") > 0) && page === "sell") return "スプレッド注文は、2つの権利行使価格を入れてください。";
-        if (!(num("rrBuyStrikeInput") > 0)) return "スプレッド注文は、2つの権利行使価格を入れてください。";
+        if (!(num("rrBuyStrikeInput") > 0)) return page === "buy" ? "スプレッド注文は、売り側の権利行使価格を入れてください。" : "スプレッド注文は、2つの権利行使価格を入れてください。";
         const warn = document.getElementById("rrBuyStrikeWarn")?.textContent.trim();
         return warn || "";
       },

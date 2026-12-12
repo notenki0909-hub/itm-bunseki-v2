@@ -186,7 +186,7 @@ export function renderPayoffChart({ price, strike, strikeFar = null, premium, it
   const endLabel = (S, x, anchor) => {
     const v = pnl(S);
     const y = v >= 0 ? Y(v) - 7 : Y(v) + 15;
-    return `<text x="${x}" y="${n1(y)}" font-size="12.5" font-weight="700" text-anchor="${anchor}" fill="${v >= 0 ? "var(--gA)" : "var(--gC)"}">${v >= 0 ? "利益" : "損失"} ${signed(v)}</text>`;
+    return `<text x="${x}" y="${n1(y)}" font-size="12.5" font-weight="700" text-anchor="${anchor}" fill="${v >= 0 ? "var(--gA)" : "var(--gC)"}" stroke="var(--card)" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${v >= 0 ? "利益" : "損失"} ${signed(v)}</text>`;
   };
   s += endLabel(lo, L + 2, "start") + endLabel(hi, W - R - 2, "end");
   s += `<text x="${L}" y="${H - 8}" font-size="11" fill="var(--muted)">← 株価が安い</text>`

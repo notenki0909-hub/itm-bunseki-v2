@@ -723,3 +723,5 @@ body.wiz-open{overflow:hidden}
 @media (max-width:520px){.wiz{padding:8px}.wiz-box{padding:14px}}
 .wiz-next{margin:12px 0 0;padding:12px 14px;border:2px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,transparent);font-size:15px;font-weight:700;line-height:1.7}
 .wiz-next a{display:inline-block;margin-top:4px;font-size:13.5px;color:var(--accent)}
+/* スマホの幅では、数値カードの説明を折り返す(1行のままだと横にスクロールしないと読めない) */
+@media (max-width:600px){.stat .stat-sub{white-space:normal;overflow-wrap:anywhere}}
