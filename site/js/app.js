@@ -3498,6 +3498,10 @@ function showBuyStudyExplain() {
 function renderBuyStudy(t) {
   const card = els.buyStudyCard;
   if (!card) return;
+  // 見出しの向き。表の率の向き(条件の方向)と、手仕舞いの線の向き(コールは下・プットは上)
+  const titleDir = document.getElementById("buyStudyDir");
+  if (titleDir) titleDir.textContent = t.momentumDirection === "down" ? "下落" : "上昇";
+  document.querySelectorAll(".line-dir").forEach((el) => { el.textContent = buyKindOf(t) === "call" ? "下がった" : "上がった"; });
   const v = viewDataOf(t);
   if (!v.highs || !v.lows || v.closes.length < 60) { card.hidden = true; return; }
   const kind = buyKindOf(t);
@@ -3539,12 +3543,15 @@ function renderBuyStudy(t) {
     hint = `オプションの中央値が最も高いのは「${dirWord} ${best.x}%以上」（${best.n}件・独立した場面は約${best.trials}回分）です。独立した場面が少ない行は、偶然に左右されます。`;
   }
   const typeLabel = OPTION_TYPES[t.typeKey].label;
-  els.buyStudyNote.innerHTML = `各行は、この銘柄の過去（取得済みの全データ。${v.closes.length}営業日）で、その条件に当てはまった日に買い、<b>固定の線（買った日の終値から、ATR(${ATR_PERIOD})の${t.buyAtrMult}倍）を終値で割った日、または満期（${t.windowDays}営業日）の早い方</b>で手仕舞った場合の結果です。`
+  els.buyStudyNote.innerHTML = `各行は、この銘柄の過去（取得済みの全データ。${v.closes.length}営業日）で、その条件に当てはまった日に買い、<b>固定の線（買った日の終値から、ATR(${ATR_PERIOD})の${t.buyAtrMult}倍）を終値で${kind === "call" ? "割った" : "超えた"}日、または満期（${t.windowDays}営業日）の早い方</b>で手仕舞った場合の結果です。`
     + `オプションは、いまの権利行使価格の比率（${ratio.toFixed(4)}）・満期の営業日数で、<b>IVは実際の値ではなく、直近20営業日のHV×1.15の仮定</b>（Black-Scholes・手数料なし）で計算しています。`
     + `<br>・<b>平均</b>＝1回あたりの平均損益率。大勝ちが少しあると、平均が大きくなります。<b>中央値</b>＝普通の取引の損益率（並べて真ん中）。<b>勝率</b>＝プラスで終わった割合。${typeLabel}は、平均が中央値より大きくなりやすい取引です。`
     + `<br>・「満期保有」は、線を使わず満期まで持った場合のオプションの平均です（線の効果を見る参考）。`
     + `<br>・件数は、日が重なるため、独立した場面は「件数÷満期の営業日数」回分ほどです。${hint}`
-    + `<br>・複数銘柄・期間の検証（強い上昇相場に偏った期間）では、下落が大きいほど成績が良い傾向でしたが、大きな下落から反発した少数の場面に集中していました。将来を保証するものではありません。`;
+    + (kind === "call" && direction === "down"
+      ? `<br>・複数銘柄・期間の検証（強い上昇相場に偏った期間）では、下落が大きいほど成績が良い傾向でしたが、大きな下落から反発した少数の場面に集中していました。`
+      : `<br>・複数銘柄の検証は、下落したときにコールを買う場合だけです。この向きは検証していないので、件数と独立した場面の数をよく見てください。`)
+    + `将来を保証するものではありません。`;
   card.hidden = false;
 }
 
@@ -3998,7 +4005,7 @@ async function runExample() {
 // ---- 表示の切り替え(かんたん／詳しい) ----
 // かんたん: 任意の欄を隠し、4・6・7の区分を閉じておく(見出しを押せば開く)。設定は、売り・買いで共通。
 const VIEW_KEY = "itm-tool-view-v1";
-const SIMPLE_FOLDED = ["s2b", "s3", "s4", "s5", "s6", "rrFold"]; // rrFold=5の中の「損切りの目安とリスクリワード」
+const SIMPLE_FOLDED = ["s2b", "s3", "s4", "s5", "s6", "rrFold", "buyStudyFold"]; // rrFold=5の中の「損切りの目安とリスクリワード」、buyStudyFold=買いの2の過去の結果の表
 const VIEW_HINT = {
   simple: "必要な欄と区分だけを開いています。4・6・7は「詳しく見る」で開けます。",
   full: "すべての欄と区分を表示しています。",
