@@ -4125,11 +4125,29 @@ function wizardSummary() {
   return `${t.symbol}　${name || OPTION_TYPES[t.typeKey].label}　終値 ${t.closesFull[t.closesFull.length - 1].toFixed(2)}`;
 }
 
+// 順番に入力し終えた人へ: 結論カードの下に、次にすること(5のリスク確認)を出す
+function showWizardNext() {
+  const card = els.verdictCard;
+  if (!card) return;
+  let box = document.getElementById("wizardNext");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "wizardNext";
+    box.className = "wiz-next";
+    card.appendChild(box);
+  }
+  const [href, name, action] = PAGE === "buy"
+    ? ["#sb7", "5 リスク確認", "手仕舞いの線を確認してください"]
+    : ["#s7", "5 リスク確認と損切の設定", "損切の目安を選択してください"];
+  box.innerHTML = `<div>結論カードを確認したあと、必要であれば「${name}」で${action}。</div><a class="go" href="${href}">→ 「${name}」へ移る</a>`;
+}
+
 // 「結果を見る」: かんたん表示にして、結論カードへ移る
 function finishWizard() {
   setView("simple");
   const card = els.verdictCard;
   if (!card || card.hidden) return;
+  showWizardNext();
   const band = document.getElementById("topBand");
   window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - (band ? band.offsetHeight : 0) - 8, behavior: "smooth" });
 }

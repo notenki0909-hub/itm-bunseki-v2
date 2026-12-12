@@ -721,3 +721,5 @@ body.wiz-open{overflow:hidden}
 .wiz-error{min-height:1.2em;margin:0 0 6px;font-size:13px;color:var(--gradRed)}
 .wiz-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
 @media (max-width:520px){.wiz{padding:8px}.wiz-box{padding:14px}}
+.wiz-next{margin:12px 0 0;padding:12px 14px;border:2px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 12%,transparent);font-size:15px;font-weight:700;line-height:1.7}
+.wiz-next a{display:inline-block;margin-top:4px;font-size:13.5px;color:var(--accent)}
