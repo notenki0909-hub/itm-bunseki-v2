@@ -3958,7 +3958,7 @@ async function runExample() {
 // ---- 表示の切り替え(かんたん／詳しい) ----
 // かんたん: 任意の欄を隠し、4・6・7の区分を閉じておく(見出しを押せば開く)。設定は、売り・買いで共通。
 const VIEW_KEY = "itm-tool-view-v1";
-const SIMPLE_FOLDED = ["s2b", "s3", "s4", "s5", "s6"];
+const SIMPLE_FOLDED = ["s2b", "s3", "s4", "s5", "s6", "rrFold"]; // rrFold=5の中の「損切りの目安とリスクリワード」
 const VIEW_HINT = {
   simple: "必要な欄と区分だけを開いています。4・6・7は「詳しく見る」で開けます。",
   full: "すべての欄と区分を表示しています。",

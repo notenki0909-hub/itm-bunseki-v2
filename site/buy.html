@@ -395,7 +395,7 @@ IVとプレミアムの両方を入力しているときは、金利は使いま
         <div id="verdictBody"></div>
       </div>
 
-      <p class="peek-row"><button type="button" class="btn-outline" id="peekOrderBtn" aria-expanded="false" data-label="このプランの確認（損益分岐点のグラフ）">このプランの確認（損益分岐点のグラフ）を詳しく見る</button></p>
+      <p class="peek-row"><button type="button" class="btn-outline" id="peekOrderBtn" aria-expanded="false" data-label="このプランの確認の数値">このプランの確認の数値を詳しく見る</button></p>
       <div id="orderCard" class="card in-sec" hidden>
         <h3 style="margin:0 0 8px;font-size:14px">このプランの確認</h3>
     <div class="order-line" id="orderLine"></div>
@@ -732,11 +732,13 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
           </table>
         </div>
         </div>
-      <h3 style="margin:18px 0 8px;font-size:14px" id="riskTitle">損切りの目安（資金の2%まで）とリスクリワード</h3>
+      <details id="rrFold" class="rr-fold" open>
+        <summary><h3 id="riskTitle">損切りの目安（資金の2%まで）とリスクリワード</h3></summary>
       <details class="mini explain-fold"><summary>説明を見る</summary><p class="sub">1回の損切りで許せる損失を、投資に回せるトータル資金額の2%とします。「3 注文プラン」で、トータル資金額と発注する枚数を入れると、損失が2%になる買い戻し価格（損切りの目安の上限）が決まり、リスクリワードを出します。この価格以上になる場面には、2つの表（上のタブで切り替え）のどちらにも、「資金2%超」の印が付きます。表のセルをクリックして、設定した損切ラインを選ぶこともできます（任意）。</p></details>
       <div class="summary" id="riskSummary"></div>
       <p style="margin:8px 0 0"><button type="button" id="riskClearPick" class="btn-outline" hidden>損切ラインの設定を外す</button></p>
       <p class="sub" id="riskNote" style="margin:8px 0 0"></p>
+      </details>
 
       </div>
     </div>

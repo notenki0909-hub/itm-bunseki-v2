@@ -657,7 +657,7 @@ body[data-view="simple"] #planInputsCard .field[data-req="opt"]:not(.sp-keep),
 body[data-view="simple"] #planInputsCard :is(.field[data-adv],.be-box,details.mini:has([data-adv])),
 body[data-view="simple"][data-mode="naked"] #planInputsCard .field.sp-keep{display:none}
 body[data-view="simple"] .peek-row:has(+ #orderCard:not([hidden])){display:block;margin:0 0 10px}
-body[data-view="simple"]:not([data-peek]) #orderCard{display:none}
+body[data-view="simple"]:not([data-peek]) #orderCard .summary{display:none} /* グラフとカレンダーは出し、数値のカードはボタンで */
 body[data-view="simple"] :is(#s2b,#s3,#s4,#s5,#s6):not([open])>summary::after{content:"▼ 詳しく見る"}
 .stat{max-width:100%}
 .stat .stat-sub{overflow-x:auto}
@@ -670,3 +670,9 @@ body[data-view="simple"] #planInputsCard .field:has(> #ratioInput){display:none}
 .v-simple{display:none}
 body[data-view="simple"] .v-simple{display:inline}
 body[data-view="simple"] .v-full{display:none}
+.rr-fold{margin:18px 0 0}
+.rr-fold>summary{cursor:pointer}
+.rr-fold>summary h3{display:inline;margin:0;font-size:14px}
+body[data-view="simple"] .rr-fold>summary{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+body:not([data-view="simple"]) .rr-fold>summary{list-style:none;pointer-events:none;margin:0 0 8px}
+body:not([data-view="simple"]) .rr-fold>summary::-webkit-details-marker{display:none}
