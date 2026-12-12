@@ -124,13 +124,14 @@ export function renderPayoffChart({ price, strike, strikeFar = null, premium, it
     const x = X(l.v);
     const a = anchorAt(x, W);
     const x1 = a === "start" ? x : a === "end" ? x - w : x - w / 2;
-    let row = rows.findIndex((end) => x1 > end + 6);
+    let row = rows.findIndex((end) => x1 > end + 14);
     if (row < 0) { row = rows.length; rows.push(0); }
     rows[row] = x1 + w;
     l.row = row;
     l.anchor = a;
   }
-  const T = 8 + rows.length * 16;
+  const ROW = 28; // ラベルの段の間隔
+  const T = 8 + rows.length * ROW;
   const H = T + 150 + 34;
   const Y = (v) => T + ((yMax - v) / (yMax - yMin)) * 150;
 
@@ -142,11 +143,14 @@ export function renderPayoffChart({ price, strike, strikeFar = null, premium, it
       + `<line x1="${n1(X(a))}" y1="${n1(Y(pnl(a)))}" x2="${n1(X(b))}" y2="${n1(Y(pnl(b)))}" stroke="${color}" stroke-width="3" stroke-linecap="round"/>`;
   }
   s += `<line x1="${L}" x2="${W - R}" y1="${n1(Y(0))}" y2="${n1(Y(0))}" stroke="var(--muted)" stroke-width="1"/>`;
+  const labelY = (l) => 18 + l.row * ROW;
   for (const l of vlines) {
-    const x = X(l.v);
-    const y = 16 + l.row * 16 - 4;
-    s += `<line x1="${n1(x)}" x2="${n1(x)}" y1="${y + 4}" y2="${T + 150}" stroke="${l.color}" stroke-width="1.5" stroke-dasharray="4 3" opacity=".8"/>`
-      + `<text x="${n1(x)}" y="${y}" font-size="12" font-weight="700" text-anchor="${l.anchor}" fill="${l.color}">${l.text}</text>`;
+    const x = n1(X(l.v));
+    s += `<line x1="${x}" x2="${x}" y1="${labelY(l) + 6}" y2="${T + 150}" stroke="${l.color}" stroke-width="1.5" stroke-dasharray="4 3" opacity=".8"/>`;
+  }
+  // 名前は、すべての点線の後に描き、文字の周りを背景色でふちどる(点線が文字を横切らないように)
+  for (const l of vlines) {
+    s += `<text x="${n1(X(l.v))}" y="${labelY(l)}" font-size="12" font-weight="700" text-anchor="${l.anchor}" fill="${l.color}" stroke="var(--card)" stroke-width="6" stroke-linejoin="round" paint-order="stroke">${l.text}</text>`;
   }
   s += `<circle cx="${n1(X(be))}" cy="${n1(Y(0))}" r="4.5" fill="var(--gradPurple)"/>`;
   // 左右の端の損益
