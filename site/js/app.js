@@ -1573,7 +1573,7 @@ function renderConditionCard(t) {
   els.condMatrixBlock.hidden = false;
 }
 
-// 本日がエントリー条件に当てはまるかを、実績の2枚のカードの一番上に出す。
+// 本日がエントリー条件に当てはまるかを、実績の2枚のカードの見出しの下に出す。
 // 全エントリー日の実績は、当てはまる日も当てはまらない日も含むので、当てはまらない日は、こちらを参考にする。
 function renderTodayBanners(todayMatches) {
   const cond = els.todayCondBanner;

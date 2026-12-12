@@ -690,3 +690,4 @@ body:not([data-view="simple"]) .rr-fold>summary::-webkit-details-marker{display:
 .today-banner.off .today-main b{color:var(--muted)}
 .today-banner .today-sub{margin-top:4px;font-size:12.5px;line-height:1.6;color:var(--fg)}
 body[data-view="simple"] .today-banner[hidden]{display:none}
+.result-head .today-banner{margin:6px 0 10px}
