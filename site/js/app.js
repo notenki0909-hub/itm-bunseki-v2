@@ -3806,6 +3806,8 @@ function setupPlanJump() {
     if (!el) return;
     let d = el.closest("details");
     while (d) { d.open = true; d = d.parentElement ? d.parentElement.closest("details") : null; }
+    // かんたん表示で隠している欄へ移動するときは、詳しい表示に切り替える
+    if (document.body.dataset.view === "simple" && el.offsetParent === null) setView("full");
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     const box = el.closest(".field") || el;
     box.classList.remove("jump-flash");
@@ -3946,6 +3948,58 @@ async function runExample() {
   setStatus(`QQQ の例で表示しました。${filled.length ? `空欄だった項目に、例の値を入れました（${filled.join("・")}。プレミアムは、HVから計算した理論価格です）。` : ""}結論カード（3 注文プランの下）を見てみましょう。`);
   if (els.verdictCard && !els.verdictCard.hidden) els.verdictCard.scrollIntoView({ behavior: "smooth", block: "start" });
 }
+// ---- 表示の切り替え(かんたん／詳しい) ----
+// かんたん: 任意の欄を隠し、4・6・7の区分を閉じておく(見出しを押せば開く)。設定は、売り・買いで共通。
+const VIEW_KEY = "itm-tool-view-v1";
+const SIMPLE_FOLDED = ["s2b", "s3", "s4", "s5", "s6"];
+const VIEW_HINT = {
+  simple: "必要な欄と区分だけを開いています。4・6・7は「詳しく見る」で開けます。",
+  full: "すべての欄と区分を表示しています。",
+};
+function setOrderPeek(open) {
+  if (open) document.body.dataset.peek = "1"; else delete document.body.dataset.peek;
+  const b = document.getElementById("peekOrderBtn");
+  if (!b) return;
+  b.textContent = `${b.dataset.label}${open ? "を閉じる" : "を詳しく見る"}`;
+  b.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function setView(view) {
+  document.body.dataset.view = view;
+  for (const id of SIMPLE_FOLDED) {
+    const d = document.getElementById(id);
+    if (d) d.open = view !== "simple";
+  }
+  document.querySelectorAll("[data-view-btn]").forEach((b) => {
+    const on = b.dataset.viewBtn === view;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const hint = document.getElementById("viewHint");
+  if (hint) hint.textContent = VIEW_HINT[view];
+  setOrderPeek(false);
+  try { localStorage.setItem(VIEW_KEY, view); } catch (e) { /* 保存できなくても切り替える */ }
+}
+// 初めて開いた人は「かんたん」、これまで使っていた人(保存された入力がある)は「詳しい」。入力の保存より先に呼ぶこと。
+function setupViewSwitch() {
+  let view = "full";
+  try {
+    const v = localStorage.getItem(VIEW_KEY);
+    if (v === "simple" || v === "full") view = v;
+    else if (!localStorage.getItem(SELL_STORAGE_KEY) && !localStorage.getItem(BUY_STORAGE_KEY)) view = "simple";
+  } catch (e) { /* 詳しい表示 */ }
+  setView(view);
+  document.querySelectorAll("[data-view-btn]").forEach((b) => b.addEventListener("click", () => setView(b.dataset.viewBtn)));
+  const peek = document.getElementById("peekOrderBtn");
+  if (peek) peek.addEventListener("click", () => setOrderPeek(!document.body.dataset.peek));
+  // 「→「6 過去の実績」」やナビのリンクで移るときは、閉じている区分を開く
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest('a[href^="#"]');
+    if (!a) return;
+    const d = document.getElementById(a.getAttribute("href").slice(1));
+    if (d && d.tagName === "DETAILS") d.open = true;
+  });
+}
+
 const INTRO_KEY = "itm-tool-intro-hidden-v1";
 function setupBeginnerHelp() {
   if (els.exampleBtn) els.exampleBtn.addEventListener("click", runExample);
@@ -3961,6 +4015,7 @@ function setupBeginnerHelp() {
 }
 
 function init() {
+  setupViewSwitch();
   initThemeBar("theme-bar");
   setupCellTip();
   initTypeOptions();
