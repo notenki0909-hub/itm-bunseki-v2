@@ -156,8 +156,10 @@
   <div id="buyStudyCard" class="card in-sec" hidden>
     <h3 style="margin:0 0 8px;font-size:14px">買う条件の下落率は、何%がよいか（この銘柄の過去の結果）</h3>
     <p class="basis basis-act"><i></i><b>根拠：過去の実績</b>　上の「エントリー条件」の変化率（%以上）を変えて買った場合の、この銘柄の結果です。変化率を決める判断材料にします。</p>
+    <p class="sub" style="margin:0 0 6px">表の見出し（下線の付いた言葉）を押すと、説明が出ます。</p>
+    <div id="buyStudyExplain" class="explain-box" hidden></div>
     <div class="volatility-wrap"><table class="volatility-table bs-table">
-      <thead><tr><th>買う条件<br>（1〜7営業日前との比較で、1日以上）</th><th>件数</th><th>オプション<br>（損益率）</th><th>線で手仕舞い<br>（平均保有）</th><th>（参考）線なしで<br>満期まで持つ<br>オプション平均</th><th></th></tr></thead>
+      <thead><tr><th><button type="button" class="th-explain" data-explain="cond" aria-expanded="false">買う条件<br>（1〜7営業日前との比較で、1日以上）</button></th><th><button type="button" class="th-explain" data-explain="count" aria-expanded="false">件数</button></th><th><button type="button" class="th-explain" data-explain="opt" aria-expanded="false">オプション<br>（損益率）</button></th><th><button type="button" class="th-explain" data-explain="line" aria-expanded="false">線で手仕舞い<br>（平均保有）</button></th><th><button type="button" class="th-explain" data-explain="hold" aria-expanded="false">（参考）線なしで<br>満期まで持つ<br>オプション平均</button></th><th></th></tr></thead>
       <tbody id="buyStudyBody"></tbody>
     </table></div>
     <p class="sub" id="buyStudyNote" style="margin:8px 0 0"></p>
@@ -176,6 +178,7 @@
           <div class="field-inline">
             <select id="typeSelect"></select>
             <button id="spBtn" type="button" class="sp-btn" aria-pressed="false" title="単体注文と、スプレッド(コール買い→ブルコール、プット買い→ベアプット)の注文を切り替えます。使わない側の入力欄は非表示になり、入力値は保持されます">SP</button>
+            <span id="spState" class="sp-state" role="status"></span>
           </div>
         </div>
         </div>

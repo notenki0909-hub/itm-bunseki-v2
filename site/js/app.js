@@ -353,6 +353,7 @@ const els = {
   periodCompareNote: document.getElementById("periodCompareNote"),
   buyStudyBody: document.getElementById("buyStudyBody"),
   buyStudyNote: document.getElementById("buyStudyNote"),
+  buyStudyExplain: document.getElementById("buyStudyExplain"),
   buyRiskCard: document.getElementById("buyRiskCard"),
   buyRiskSummary: document.getElementById("buyRiskSummary"),
   buyRiskBody: document.getElementById("buyRiskBody"),
@@ -437,6 +438,7 @@ const els = {
   orderMaxLoss: document.getElementById("orderMaxLoss"),
   orderMaxLossHint: document.getElementById("orderMaxLossHint"),
   spBtn: document.getElementById("spBtn"),
+  spState: document.getElementById("spState"),
   rrPayPremiumInput: document.getElementById("rrPayPremiumInput"),
   rrRecvPremiumInput: document.getElementById("rrRecvPremiumInput"),
   recvHint: document.getElementById("recvHint"),
@@ -1649,6 +1651,9 @@ function updateRiskRewardInputUI(typeKey, variant) {
   els.spBtn.textContent = variant === "spread" ? `${labels.naked}へ切替` : `${labels.spread}へ切替`;
   els.spBtn.setAttribute("aria-pressed", variant === "spread" ? "true" : "false");
   els.spBtn.classList.toggle("active", variant === "spread");
+  els.spState.innerHTML = variant === "spread"
+    ? `いまの注文：<b>${labels.spread}</b>（スプレッド注文）`
+    : `いまの注文：<b>${labels.naked}</b>（単体の取引）`;
   // 買いページ: スプレッド(ブルコール・ベアプット)のときの入力欄の名前
   if (PAGE === "buy") {
     const sp = variant === "spread";
@@ -3432,6 +3437,19 @@ const pctTxt = (v, d = 0) => (v === null || v === undefined || Number.isNaN(v) ?
 const buyKindOf = (t) => (OPTION_TYPES[t.typeKey].itmWhen === "above" ? "call" : "put");
 
 // 「買う条件の下落率(上昇率)Xは、何%がよいか」の、この銘柄の過去の結果。固定の線(ATR×倍率)か満期の早い方で手仕舞う。
+// 「買う条件の下落率」の表の見出しを押したときの説明
+let buyStudyNotes = {};
+let buyStudyOpenKey = null;
+function showBuyStudyExplain() {
+  const box = els.buyStudyExplain;
+  if (!box) return;
+  box.hidden = !buyStudyOpenKey;
+  box.textContent = buyStudyOpenKey ? buyStudyNotes[buyStudyOpenKey] || "" : "";
+  document.querySelectorAll("#buyStudyCard .th-explain").forEach((b) => {
+    b.setAttribute("aria-expanded", b.dataset.explain === buyStudyOpenKey ? "true" : "false");
+  });
+}
+
 function renderBuyStudy(t) {
   const card = els.buyStudyCard;
   if (!card) return;
@@ -3448,6 +3466,14 @@ function renderBuyStudy(t) {
   const ratio2 = K2 > 0 ? K2 / price : null;
   const rows = computeBuyStudy({ closes: v.closes, highs: v.highs, lows: v.lows, kind, ratio, ratio2, window: t.windowDays, xList: [null, ...xs], direction, mult: t.buyAtrMult });
   const dirWord = direction === "down" ? "下落" : "上昇";
+  buyStudyNotes = {
+    cond: `過去のどんな日に買ったとして数えるか、の条件です。1〜7営業日前の終値と比べて、表の率以上の${dirWord}が1日以上あった日に買います。\n「条件なし（毎日買う）」が、比べるときの基準です。下の行ほど、条件が厳しくなります。「いまの設定」の行は、「2 エントリー条件」で入力している変化率です。`,
+    count: `条件に当てはまって買った回数です（まだ結果が出ていない日は、数えません）。\n保有期間が重なるため、独立した場面は「件数÷満期の営業日数（${t.windowDays}日）」回分ほどです。この回数が少ない行は、たまたまの結果に左右されます。`,
+    opt: `いまの権利行使価格の比率・満期の営業日数のオプション（スプレッド注文のときは2本の組み合わせ）を買い、固定の手仕舞い線に届いた日か、満期の早い方で手仕舞った場合の、支払ったプレミアムに対する損益率です。\n大きい数字が平均、下の小さい字が中央値（並べて真ん中の取引）と勝率（プラスで終わった割合）です。\nプレミアムは実際の値ではなく、IVを「直近20営業日のHV×1.15」と仮定した理論値です（手数料なし）。`,
+    line: `固定の手仕舞い線（買った日の終値から、ATR(${ATR_PERIOD})＝直近の値幅の${t.buyAtrMult}倍、不利な方向へ離れた株価）に、終値が届いて手仕舞いになった取引の割合です。\n下の小さい字は、買ってから手仕舞い（線または満期）までの、平均の保有日数（営業日）です。`,
+    hold: "手仕舞いの線を使わず、満期まで持ち続けた場合の、オプションの損益率の平均です。「オプション（損益率）」の列の平均と比べると、線を使うことで結果がどう変わるかが分かります。",
+  };
+  showBuyStudyExplain();
   const f = (s) => (s ? `${pctTxt(s.mean)}<br><span class="bs-sub">中央${pctTxt(s.median)}・勝率${(s.win * 100).toFixed(0)}%</span>` : "―");
   const body = rows.map((r) => {
     const label = r.x === null ? "条件なし（毎日買う・基準）" : `${dirWord} ${r.x}%以上`;
@@ -4127,6 +4153,12 @@ function init() {
     }, 300));
     els.buyRateBtn.addEventListener("click", fillRateFromTreasury);
     // 「買う条件の過去の結果」の表の「この値にする」ボタン: 下落率(上昇率)の入力に反映して、再計算する
+    els.buyStudyCard.querySelector("thead").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-explain]");
+      if (!b) return;
+      buyStudyOpenKey = buyStudyOpenKey === b.dataset.explain ? null : b.dataset.explain;
+      showBuyStudyExplain();
+    });
     els.buyStudyBody.addEventListener("click", (e) => {
       const b = e.target.closest("[data-use-x]");
       const t = activeTab();
