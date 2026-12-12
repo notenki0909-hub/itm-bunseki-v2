@@ -4,7 +4,7 @@
     {
       "name": "itm-tool-v2",
       "runtimeExecutable": "npx",
-      "runtimeArgs": ["wrangler", "pages", "dev", "site", "--port", "8789"],
+      "runtimeArgs": ["wrangler", "pages", "dev", "site", "--port", "8789", "--kv", "PRICE_CACHE"],
       "port": 8789
     }
   ]
