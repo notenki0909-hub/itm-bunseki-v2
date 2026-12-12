@@ -455,6 +455,9 @@ const els = {
   ivTimeHead: document.getElementById("ivTimeHead"),
   ivTimeBody: document.getElementById("ivTimeBody"),
   ivTimeNote: document.getElementById("ivTimeNote"),
+  ivTimeFold: document.getElementById("ivTimeFold"),
+  ivTimeFoldSum: document.getElementById("ivTimeFoldSum"),
+  ivTimeMsg: document.getElementById("ivTimeMsg"),
   rrSellStrikeInput: document.getElementById("rrSellStrikeInput"),
   rrBuyStrikeInput: document.getElementById("rrBuyStrikeInput"),
   rrSellStrikeHint: document.getElementById("rrSellStrikeHint"),
@@ -472,6 +475,9 @@ const els = {
   stressHead: document.getElementById("stressHead"),
   stressBody: document.getElementById("stressBody"),
   stressNote: document.getElementById("stressNote"),
+  stressFold: document.getElementById("stressFold"),
+  stressFoldSum: document.getElementById("stressFoldSum"),
+  stressMsg: document.getElementById("stressMsg"),
 };
 
 function hideBuyCards() {
@@ -2068,27 +2074,31 @@ function renderRatioCard(t) {
   });
   const pctText = (v, d = 1) => (v * 100).toFixed(d) + "%";
 
-  // 受取プレミアムの理論値(スプレッド注文で、差額と、IV(入力 or 受取から逆算)があるときだけ)。IVは比率によらず一律とみなす。
+  // プレミアム価格の理論値(単体もスプレッドも)。IV(入力 or 受取プレミアム額から逆算)があるときだけ。IVは比率によらず一律とみなす。
+  const isSp = t.rrVariant === "spread";
   const width = t.rrSpreadWidth;
-  const spreadOk = t.rrVariant === "spread" && width > 0;
+  const inputPrem = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
+  const inputIv = t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : null;
   const T = days / TRADING_DAYS_PER_YEAR;
-  const buyStrikeOf = (sellStrike) => (isPut ? sellStrike - width : sellStrike + width);
+  const buyStrikeOf = (sellStrike) => (!isSp ? null : isPut ? sellStrike - width : sellStrike + width);
   let ivs = null;
-  if (spreadOk) {
+  if (!isSp || width > 0) {
     const nowSell = sellStrikeOf(t, price);
-    ivs = resolveIvs({
-      kind, price, strikeSell: nowSell, strikeBuy: buyStrikeOf(nowSell), T,
-      premium: t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null,
-      ivSell: t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : null,
-      ivBuy: t.rrIvBuy !== null && t.rrIvBuy > 0 ? t.rrIvBuy / 100 : null,
-    });
-    if (ivs && buyStrikeOf(nowSell) <= 0) ivs = null;
+    const nowBuy = buyStrikeOf(nowSell);
+    if (nowBuy === null || nowBuy > 0) {
+      ivs = resolveIvs({
+        kind, price, strikeSell: nowSell, strikeBuy: nowBuy, T, premium: inputPrem, ivSell: inputIv,
+        ivBuy: t.rrIvBuy !== null && t.rrIvBuy > 0 ? t.rrIvBuy / 100 : null,
+      });
+    }
   }
   els.ratioPremHint.textContent = ivs
-    ? `受取は、${ivs.source === "input" ? `入力したIV（売り建て側 ${(ivs.sellIv * 100).toFixed(1)}%${t.rrIvBuy > 0 ? `、買い建て側 ${(ivs.buyIv * 100).toFixed(1)}%` : ""}）` : `入力した受取プレミアム額から逆算したIV ${(ivs.sellIv * 100).toFixed(1)}%`}と、差額${width}ドルから、Black-Scholesの式（金利0・配当なし、IVは比率によらず一律）で計算した理論値です。実際のオプションチェーンの値とは、ずれます。`
-    : (spreadOk
-      ? "受取の下限も判定するには、「注文内容」で、IV（売り建て側）か、受取プレミアム額を入力してください。"
-      : "受取の下限も判定するには、「注文内容」で、スプレッド注文（SP）にして、権利行使価格の差額と、IV（売り建て側）または受取プレミアム額を入力してください。");
+    ? `プレミアム価格は、${ivs.source === "input" ? `入力したIV（売り建て側 ${(ivs.sellIv * 100).toFixed(1)}%${isSp && t.rrIvBuy > 0 ? `、買い建て側 ${(ivs.buyIv * 100).toFixed(1)}%` : ""}）` : `入力した受取プレミアム額から逆算したIV ${(ivs.sellIv * 100).toFixed(1)}%`}${isSp ? `と、差額${width}ドル` : ""}から計算した理論値です（IVはどの権利行使価格も同じとみなします）。実際のオプションチェーンの値とは、ずれます。`
+    : isSp && !(width > 0)
+      ? "プレミアム価格を表示するには、「3 注文プラン」で、権利行使価格の差額を入力してください。"
+      : inputPrem === null && inputIv === null
+        ? "プレミアム価格を表示するには、「3 注文プラン」で、IV（売り建て側）か、受取プレミアム額を入力してください。"
+        : "受取プレミアム額に合うIVが見つからないため、プレミアム価格を計算できません。「3 注文プラン」の受取プレミアム額（スプレッドは差し引き後の正味）を確認してください。";
 
   // 一覧は、1%刻みの比率に当たる「整数の権利行使価格」を、現在値に近い側から並べる(同じ整数になる比率は1行にまとめる)。
   // いま使っている権利行使価格(入力値、または比率から決めた値)が一覧にないときは、追加する。
@@ -2123,7 +2133,7 @@ function renderRatioCard(t) {
     let prem = null;
     if (ivs) {
       const bs = buyStrikeOf(K);
-      if (bs > 0) prem = positionValue({ kind, S: price, strikeSell: K, strikeBuy: bs, T, ivSell: ivs.sellIv, ivBuy: ivs.buyIv });
+      if (bs === null || bs > 0) prem = positionValue({ kind, S: price, strikeSell: K, strikeBuy: bs, T, ivSell: ivs.sellIv, ivBuy: ivs.buyIv });
     }
     rows.push({ ratio: r, nominal: nominalOf.get(K), strike: K, itm: an.overallItmProb, badge: an.badge, level: an.badgeLevel, theory: th ? th.probItmAtExpiry : null, prem });
   });
@@ -2165,7 +2175,7 @@ function renderRatioCard(t) {
       sub: premLimit
         ? (kPrem === rows.length - 1 ? `探した範囲のすべてで、受取は${minPrem}以上です` : `権利行使価格${fmtStrike(premLimit.strike)}（比率${ratioOf(premLimit)}）で受取 ${premLimit.prem.toFixed(2)}。これより遠いと${minPrem}を下回ります`)
         : `現在値に最も近い権利行使価格でも、受取（理論）が${minPrem}に届きません`,
-      note: `スプレッドの受取（理論値）が、下限（${minPrem}）以上を保てる、最も現在値から遠い権利行使価格です。現在値から遠い（安全な側の）権利行使価格ほど、受取は少なくなるため、これより遠い権利行使価格は、受取の条件を満たしません。IVは権利行使価格によらず一律とみなした理論値で、実際のオプションチェーンの値とは、ずれます。`,
+      note: `${isSp ? "スプレッドの" : ""}受取（理論値）が、下限（${minPrem}）以上を保てる、最も現在値から遠い権利行使価格です。現在値から遠い（安全な側の）権利行使価格ほど、受取は少なくなるため、これより遠い権利行使価格は、受取の条件を満たしません。IVは権利行使価格によらず一律とみなした理論値で、実際のオプションチェーンの値とは、ずれます。`,
       attrs: 'data-target="ratioExplain"',
     }));
     if (rec) {
@@ -2179,7 +2189,7 @@ function renderRatioCard(t) {
           : `ITM発生率${target}%以下を満たす権利行使価格（${fmtStrike(rec.strike)}）では、受取（理論）${rec.prem === null ? "―" : rec.prem.toFixed(2)}で、${minPrem}に届きません`,
         note: bandOk
           ? "ITM発生率の目標と、受取の下限の、両方を満たす権利行使価格の幅です。幅が広いほど、余裕があります。"
-          : "ITM発生率の条件を満たす権利行使価格では、受取が下限に届きません。権利行使価格の差額を広げる、満期を長くする、目標のITM発生率を上げる、などで、両立することがあります。",
+          : "ITM発生率の条件を満たす権利行使価格では、受取が下限に届きません。" + (isSp ? "権利行使価格の差額を広げる、" : "") + "満期を長くする、目標のITM発生率を上げる、などで、両立することがあります。",
         attrs: 'data-target="ratioExplain"',
       }));
     }
@@ -2202,14 +2212,16 @@ function renderRatioCard(t) {
     if (rec && x.strike === rec.strike) marks.push("推奨");
     if (cur && x.strike === cur.strike) marks.push("いまの設定");
     const cls = rec && x.strike === rec.strike ? "ratio-rec" : cur && x.strike === cur.strike ? "ratio-cur" : inBand(k) ? "ratio-band" : "";
-    const premLine = x.prem === null ? "" : `<br><span class="ratio-prem ${x.prem >= minPrem ? "ok" : "ng"}">受取 ${x.prem.toFixed(2)}${x.prem >= minPrem ? " ✓" : " ✗"}</span>`;
+    const premCell = x.prem === null ? "―" : `<span class="ratio-prem ${x.prem >= minPrem ? "ok" : "ng"}">${x.prem.toFixed(2)} ${x.prem >= minPrem ? "✓" : "✗"}</span>`;
+    const ownLine = cur && x.strike === cur.strike && inputPrem !== null ? `<br><span class="ratio-dist">入力した額 ${inputPrem.toFixed(2)}</span>` : "";
     return `<tr class="${cls}"><td><b>${fmtStrike(x.strike)}</b> <span class="ratio-strike">（比率${ratioOf(x)}）</span><br><span class="ratio-dist">${distText(x.strike)}</span>${marks.length ? `<br><span class="ratio-mark">${marks.join("・")}</span>` : ""}</td>`
+      + `<td>${premCell}${ownLine}</td>`
       + `<td>${x.itm === null ? "―" : pctText(x.itm)}<br><span class="badge ${badgeLevelClass(x.level)}">${x.badge}</span></td>`
-      + `<td>${x.theory === null ? "―" : pctText(x.theory)}${premLine}</td>`
+      + `<td>${x.theory === null ? "―" : pctText(x.theory)}</td>`
       + `<td><button type="button" class="sp-btn" data-use-strike="${x.strike}">採用</button></td></tr>`;
   }).join("");
   els.ratioNote.textContent = `過去の実績に基づく目安です。独立した試行は、件数÷判定期間の営業日数で、約${trials}回分しかありません。選んだ権利行使価格が、たまたま過去に当てはまっただけの可能性もあります。判定する深さは、いまの入力の割合のまま使っています。満期時ITM率（HV換算）は、HVから求めた理論上の確率です。`
-    + (ivs ? " 受取（理論）は、✓が下限以上、✗が下限未満です。薄い色の行は、ITM発生率と受取の両方の条件を満たす比率です。" : "");
+    + (ivs ? " プレミアム価格の✓は下限以上、✗は下限未満です。薄い色の行は、ITM発生率と受取の両方の条件を満たす比率です。" : "");
   els.ratioCard.hidden = false;
   setupStatExplain();
 }
@@ -2335,6 +2347,9 @@ IVは、売り建て側の1つの値を全体に当てはめた目安です。�
 // 緑=利確の目安(受取額×(1−利確割合))以下に届いたマス、橙=ロスカットの逆指値の水準(受取額の1.9倍)以上、濃い色=スプレッド幅の上限に近い水準。
 const IVTIME_CHANGES = [-0.10, -0.05, 0, 0.10, 0.20, 0.30];
 
+// 表の説明は折りたたむ。入力値の食い違い(※で始まる注意)があるときは、見出しにも出す。
+const explainFoldLabel = (receivedText) => receivedText.startsWith("※") ? "説明を見る（※入力したIVと受取プレミアム額が離れています）" : "説明を見る";
+
 function renderIvTime(t, price, itmWhen, asOfDate) {
   const kind = itmWhen === "below" ? "put" : "call";
   const isSp = t.rrVariant === "spread";
@@ -2343,7 +2358,9 @@ function renderIvTime(t, price, itmWhen, asOfDate) {
     els.ivTimeIntro.textContent = "";
     els.ivTimeHead.innerHTML = "";
     els.ivTimeBody.innerHTML = "";
-    els.ivTimeNote.textContent = msg;
+    els.ivTimeFold.hidden = true;
+    els.ivTimeMsg.textContent = msg;
+    els.ivTimeMsg.hidden = false;
   };
   const premium = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
   const ivSell = t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : null;
@@ -2430,6 +2447,9 @@ function renderIvTime(t, price, itmWhen, asOfDate) {
     : (meta.source === "input" && Math.abs(meta.v0 - premium) > Math.max(0.05, premium * 0.15)
       ? `※入力したIVから計算した現在値（理論値 ${money(meta.v0)}）と、入力した受取プレミアム額 ${money(premium)} が離れています。損益は、入力した受取プレミアム額を基準にしています。`
       : "");
+  els.ivTimeMsg.hidden = true;
+  els.ivTimeFold.hidden = false;
+  els.ivTimeFoldSum.textContent = explainFoldLabel(receivedText);
   els.ivTimeNote.textContent = [
     ivText,
     receivedText,
@@ -2656,7 +2676,7 @@ function renderPlanCard(t) {
   const cal = calendarDaysBetween(asOf, expiry);
   add("発注する権利行使価格・満期", `<b>${orderStrike}</b>　満期 ${expiry}（${WEEKDAY_JA[weekday(expiry)]}・残り${days}営業日／${cal}暦日）`,
     `${orderStrike} 満期${expiry}（残り${days}営業日）`);
-  add("受取プレミアム（売りの指値）", premium !== null ? `<b>${money(premium)}</b>（1株あたり）＝ 1枚で${usd(premium * SHARES_PER_CONTRACT_ORDER)}${multi(premium * SHARES_PER_CONTRACT_ORDER)}` : NA("「注文内容」で、受取プレミアム額を入力"),
+  add("受取プレミアム（売りの指値）", premium !== null ? `<b>${money(premium)}</b>（1株あたり）＝ 1枚で${usd(premium * SHARES_PER_CONTRACT_ORDER)}${multi(premium * SHARES_PER_CONTRACT_ORDER)}` : NA("「3 注文プラン」で、受取プレミアム額を入力"),
     premium !== null ? `受取${money(premium)}/株（1枚${usd(premium * 100)}）` : "受取プレミアム 未入力");
   add("枚数", qtyText !== null ? `<b>${qtyText}</b>` : NA("発注枚数を入力"), qtyText !== null ? `枚数${qtyText}` : "枚数 未決定");
   // 利確
@@ -2737,7 +2757,9 @@ function renderStressTest(t, price, itmWhen) {
   const clear = (msg) => {
     els.stressHead.innerHTML = "";
     els.stressBody.innerHTML = "";
-    els.stressNote.textContent = msg;
+    els.stressFold.hidden = true;
+    els.stressMsg.textContent = msg;
+    els.stressMsg.hidden = false;
   };
   const premium = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
   const ivSell = t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : null;
@@ -2811,6 +2833,9 @@ function renderStressTest(t, price, itmWhen) {
     : (meta.source === "input" && Math.abs(meta.v0 - premium) > Math.max(0.05, premium * 0.15)
       ? `※入力したIVから計算した現在値（理論値 ${money(meta.v0)}）と、入力した受取プレミアム額 ${money(premium)} が離れています。損益は、入力した受取プレミアム額を基準にしています。`
       : "");
+  els.stressMsg.hidden = true;
+  els.stressFold.hidden = false;
+  els.stressFoldSum.textContent = explainFoldLabel(receivedText);
   els.stressNote.textContent = [
     ivText,
     receivedText,

@@ -442,7 +442,7 @@ button:disabled{opacity:.6;cursor:default}
 /* 推奨比率の逆算: 見出しの行を固定(表の中でスクロールしても、常に上に見える) */
 .ratio-table thead th{position:sticky;top:0;z-index:2;background:var(--th);box-shadow:0 1px 0 var(--line)}
 .ratio-table tr.ratio-band td{background:color-mix(in srgb,var(--gA) 10%,transparent)}
-.ratio-table .ratio-prem{font-size:11px;font-weight:700}
+.ratio-table .ratio-prem{font-size:12.5px;font-weight:700}
 .ratio-table .ratio-prem.ok{color:var(--gA)}
 .ratio-table .ratio-prem.ng{color:var(--gC)}
 /* 注文内容: 売り・買いの権利行使価格、受取プレミアムの入力方法 */
@@ -631,3 +631,14 @@ details.fold[open]{padding-bottom:10px}
 .cal-key{display:inline-flex;align-items:center;gap:5px}
 .cal-key i{display:inline-block;width:12px;height:12px;border-radius:3px}
 .cal-key i.off{background:var(--muted);opacity:.5}
+.pick-lead{margin:0 0 6px;font-size:13.5px;font-weight:700}
+details.explain-fold{margin:0 0 10px}
+details.explain-fold p.sub{margin:6px 0 0}
+@media (max-width:520px){
+  .ratio-table th,.ratio-table td{padding:6px 1px;font-size:11px}
+  .ratio-table th{font-size:10px}
+  .ratio-table .ratio-dist{display:inline-block;max-width:6.5em;white-space:normal;font-size:10px;line-height:1.4}
+  .ratio-table .badge{padding:1px 4px;font-size:10px}
+  .ratio-table .sp-btn{padding:2px 4px;font-size:10.5px}
+  .ratio-table .ratio-strike{font-size:10px}
+}

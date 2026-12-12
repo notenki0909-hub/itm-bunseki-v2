@@ -38,8 +38,8 @@
     ３．<b>注文プラン</b>を入力する<br>
     ４．<b>注文プランの再検討</b><br>
     　(1)集計期間の比較のITM発生率をみて、楽観視するか慎重視するか、集計期間を選ぶ<br>
-    　(2)他の権利行使価格のITM発生率を見て、権利行使価格を再検討する<br>
-    ５．<b>リスク確認</b>により、損切ラインを設定する<br>
+    　(2)他の権利行使価格を検討する（ITM発生率とプレミアム価格を見比べる）<br>
+    ５．<b>リスク確認と損切の設定</b>：損切の目安を選択する<br>
     ６．<b>過去の実績</b>をベースに、どの予想値を参考にするか検討する<br>
     　(1)HV：今の相場の荒れ具合<br>
     　(2)IV：今後の市場の見込み<br>
@@ -355,9 +355,10 @@
   </div>
 
   <div id="ratioCard" class="card in-sec" hidden>
-    <h2 style="margin:0 0 6px;font-size:16px">他の権利行使価格なら、実績はどうか（推奨比率の逆算・採用）</h2>
+    <h2 style="margin:0 0 6px;font-size:16px">(2)他の権利行使価格を検討</h2>
     <p class="basis basis-act"><i></i><b>基準：過去の実績</b>　この逆算で使う「ITM発生率」は、下の「過去の実績」（分析結果）と同じ計算です。<b>IV・HVは基準に使っていません</b>（右の列に、参考として並べています）。</p>
-    <p class="sub" style="margin:0 0 10px">「ITM発生率を◯%以下にしたい」から、<b>条件に合う権利行使価格（整数）</b>を探します。1%刻みの比率に当たる整数の権利行使価格を、現在値に近い側から並べ、過去の実績（分析結果と同じ計算）でITM発生率を求めて、条件を満たす<b>最も現在値に近い権利行使価格</b>（受取が多くなる側）を選びます。満期日・判定する深さ・集計期間は、いまの入力のままです。</p>
+    <p class="pick-lead">権利行使価格を選ぶ基準（ITM発生率、受取プレミアムの下限）を入力してください</p>
+    <details class="mini explain-fold"><summary>説明を見る</summary><p class="sub">「ITM発生率を◯%以下にしたい」から、<b>条件に合う権利行使価格（整数）</b>を探します。1%刻みの比率に当たる整数の権利行使価格を、現在値に近い側から並べ、過去の実績（分析結果と同じ計算）でITM発生率を求めて、条件を満たす<b>最も現在値に近い権利行使価格</b>（受取が多くなる側）を選びます。満期日・判定する深さ・集計期間は、いまの入力のままです。</p></details>
     <div class="form-row">
       <div class="field">
         <label for="ratioTargetInput">目標：ITM発生率（%以下：過去データから算出）</label>
@@ -381,7 +382,7 @@
     </div>
     <div class="volatility-wrap ratio-table-wrap">
       <table class="volatility-table ratio-table">
-        <thead><tr><th>権利行使価格<br>（比率）</th><th>ITM発生率<br>（実績）と判定</th><th>参考（基準外）<br>満期時ITM率(HV換算)<br>受取(理論：IV計算)</th><th></th></tr></thead>
+        <thead><tr><th>権利行使価格<br>（比率）</th><th>プレミアム価格<br>（理論値）</th><th>ITM発生率<br>（実績）と判定</th><th>参考（基準外）<br>満期時ITM率<br>(HV換算)</th><th></th></tr></thead>
         <tbody id="ratioBody"></tbody>
       </table>
     </div>
@@ -393,7 +394,7 @@
   </details>
 
   <details class="sec" id="s7" data-only="sell" open hidden>
-    <summary><span class="t"><span class="n">5</span>リスク確認と、損切りの目安</span><span class="d">採用したプランについて、ストレステストと、IV×時間の表をタブで切り替えて見ます。損切りは、資金の2%まで</span></summary>
+    <summary><span class="t"><span class="n">5</span>リスク確認と損切の設定</span><span class="d">損切の目安を選択してください（下の表のセルをクリックすると、その場面が損切の目安になります。もう一度クリックすると外れます）</span></summary>
     <div class="body">
       <div class="card in-sec" id="riskCard">
         <div class="risk-tabs" role="tablist">
@@ -401,30 +402,30 @@
           <button type="button" class="sp-btn" id="riskTabTime" role="tab" aria-selected="false">株価が変わらず時間が経った場合</button>
         </div>
         <div id="stressWrap">
-        <h3 style="margin:10px 0 8px;font-size:14px" id="stressTitle">株価が動いたときの現在値の目安（ストレステスト）</h3>
-        <p class="sub" id="stressIntro" style="margin:0 0 8px"></p>
+        <h3 style="margin:10px 0 8px;font-size:14px" id="stressTitle">株価が動いたときのプレミアム価格の目安</h3>
+        <details class="mini explain-fold" id="stressFold"><summary id="stressFoldSum">説明を見る</summary><p class="sub" id="stressIntro"></p><p class="sub" id="stressNote"></p></details>
+        <p class="sub" id="stressMsg" style="margin:0 0 8px" hidden></p>
         <div class="volatility-wrap">
           <table class="volatility-table stress-table" id="stressTable">
             <thead id="stressHead"></thead>
             <tbody id="stressBody"></tbody>
           </table>
         </div>
-        <p class="sub" id="stressNote" style="margin:8px 0 0"></p>
 
         </div>
         <div id="ivTimeWrap" hidden>
         <h3 style="margin:10px 0 8px;font-size:14px" id="ivTimeTitle">IVの変化と時間の経過の影響（株価が変わらない場合）</h3>
-        <p class="sub" id="ivTimeIntro" style="margin:0 0 8px"></p>
+        <details class="mini explain-fold" id="ivTimeFold"><summary id="ivTimeFoldSum">説明を見る</summary><p class="sub" id="ivTimeIntro"></p><p class="sub" id="ivTimeNote"></p></details>
+        <p class="sub" id="ivTimeMsg" style="margin:0 0 8px" hidden></p>
         <div class="volatility-wrap">
           <table class="volatility-table stress-table" id="ivTimeTable">
             <thead id="ivTimeHead"></thead>
             <tbody id="ivTimeBody"></tbody>
           </table>
         </div>
-        <p class="sub" id="ivTimeNote" style="margin:8px 0 0"></p>
         </div>
       <h3 style="margin:18px 0 8px;font-size:14px" id="riskTitle">損切りの目安（資金の2%まで）とリスクリワード</h3>
-      <p class="sub" style="margin:0 0 8px">1回の損切りで許せる損失を、投資に回せるトータル資金額の2%とします。2の注文プランで、トータル資金額と発注する枚数を入れると、損失が2%になる買い戻し価格（損切りの目安の上限）が決まり、リスクリワードを出します。この価格以上になる場面には、2つの表（上のタブで切り替え）のどちらにも、「資金2%超」の印が付きます。表のセルをクリックして、設定した損切ラインを選ぶこともできます（任意）。</p>
+      <details class="mini explain-fold"><summary>説明を見る</summary><p class="sub">1回の損切りで許せる損失を、投資に回せるトータル資金額の2%とします。「3 注文プラン」で、トータル資金額と発注する枚数を入れると、損失が2%になる買い戻し価格（損切りの目安の上限）が決まり、リスクリワードを出します。この価格以上になる場面には、2つの表（上のタブで切り替え）のどちらにも、「資金2%超」の印が付きます。表のセルをクリックして、設定した損切ラインを選ぶこともできます（任意）。</p></details>
       <div class="summary" id="riskSummary"></div>
       <p style="margin:8px 0 0"><button type="button" id="riskClearPick" class="btn-outline" hidden>損切ラインの設定を外す</button></p>
       <p class="sub" id="riskNote" style="margin:8px 0 0"></p>
@@ -434,7 +435,7 @@
   </details>
 
   <details class="sec" id="s3" open hidden>
-    <summary><span class="t"><span class="n">6</span>過去の実績：この条件で、過去に実際どうだったか</span><span class="d">根拠＝過去の実績。ここがすべての土台です（ITM発生率・総合判定・ヒートマップ。他の権利行使価格の実績を見て「採用」もここで）</span></summary>
+    <summary><span class="t"><span class="n">6</span>過去の実績：この条件で、過去に実際どうだったか</span><span class="d">根拠＝過去の実績。ここがすべての土台です（ITM発生率・総合判定・ヒートマップ）</span></summary>
     <div class="body">
   <div id="result" class="card in-sec" hidden>
     <div class="result-head">
@@ -520,8 +521,8 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
   </div>
 
   <div id="condResultCard" class="card in-sec" hidden>
-    <h3 style="margin:0 0 8px;font-size:14px">1の「エントリー条件」に当てはまった日だけに絞った、過去の実績</h3>
-    <p class="basis basis-act"><i></i><b>根拠：過去の実績</b>　上の実績（全エントリー日）のうち、1の「エントリー条件」に当てはまった日だけに絞って数えたものです。</p>
+    <h3 style="margin:0 0 8px;font-size:14px">2の「エントリー条件」に当てはまった日だけに絞った、過去の実績</h3>
+    <p class="basis basis-act"><i></i><b>根拠：過去の実績</b>　上の実績（全エントリー日）のうち、2の「エントリー条件」に当てはまった日だけに絞って数えたものです。</p>
     <div class="summary">
       <div class="stat" data-target="conditionExplain" data-note="集計期間（− 判定期間など）の中で、指定した値動き条件に当てはまった日数です。">
         <div class="stat-head"><span class="stat-name">該当日数：</span><b id="matchedCount">―</b></div></div>
