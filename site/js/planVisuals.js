@@ -84,6 +84,21 @@ export function renderExitPriceChart({ premium, target, stopLo, stopHi }) {
     + `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="利確・受取・逆指値の価格">${s}</svg>`;
 }
 
+// 区間の幅を、合計はそのまま、どの区間も最低幅以上になるように配り直す
+function spreadWidths(natural, mins, total) {
+  const sumMin = mins.reduce((a, b) => a + b, 0);
+  if (sumMin >= total) return mins.map((m) => (m * total) / sumMin);
+  const sum = (k) => natural.reduce((acc, n, i) => acc + Math.max(mins[i], n * k), 0);
+  let lowK = 0;
+  let highK = 1;
+  while (sum(highK) < total) highK *= 2;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lowK + highK) / 2;
+    if (sum(mid) > total) highK = mid; else lowK = mid;
+  }
+  return natural.map((n, i) => Math.max(mins[i], n * lowK));
+}
+
 // ---- 満期時の損益グラフ: 横＝満期時の株価、縦＝1株あたりの損益 ----
 export function renderPayoffChart({ price, strike, strikeFar = null, premium, itmWhen, group }) {
   if (!(premium > 0) || !(price > 0) || !(strike > 0)) return "";
@@ -118,7 +133,21 @@ export function renderPayoffChart({ price, strike, strikeFar = null, premium, it
     ...(spread ? [{ v: strikeFar, text: `${sell ? "買い" : "売り"} ${money(strikeFar)}`, color: "var(--muted)" }] : []),
     { v: be, text: `損益分岐 ${money(be)}`, color: "var(--gradPurple)" },
   ].filter((l) => l.v >= lo && l.v <= hi).sort((a, b) => a.v - b.v);
-  const X = (v) => L + ((v - lo) / (hi - lo)) * (W - L - R);
+  // 横の位置: 縦の線どうし(権利行使価格・損益分岐点・いまの株価)が近いと読めないので、間を最低88あける。
+  // そのため横軸は、実際の価格差の比率ではない(順番と、各価格の位置は正しい)
+  const knots = [...new Set([lo, ...vlines.map((l) => l.v), hi])].sort((a, b) => a - b);
+  const usable = W - L - R;
+  const natural = knots.slice(1).map((v, i) => ((v - knots[i]) / (hi - lo)) * usable);
+  const widths = spreadWidths(natural, natural.map((_, i) => (i === 0 || i === natural.length - 1 ? 40 : 88)), usable);
+  const widened = widths.some((w, i) => Math.abs(w - natural[i]) > 2);
+  const X = (v) => {
+    let x = L;
+    for (let i = 0; i < widths.length; i++) {
+      if (v <= knots[i + 1]) return x + ((v - knots[i]) / (knots[i + 1] - knots[i])) * widths[i];
+      x += widths[i];
+    }
+    return x;
+  };
   for (const l of vlines) {
     const w = textWidth(l.text, 12);
     const x = X(l.v);
@@ -182,5 +211,6 @@ export function renderPayoffChart({ price, strike, strikeFar = null, premium, it
   }
   return `<div class="viz-title">満期時の損益（縦：1株あたりの損益／横：満期時の株価）</div>`
     + `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="満期時の損益グラフ">${s}</svg>`
+    + (widened ? `<div class="viz-title">※線が重ならないように、横の間隔を広げて描いています（実際の価格差の比率とは異なります）。</div>` : "")
     + `<p class="viz-caption">${caption}</p>`;
 }
