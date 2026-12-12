@@ -676,3 +676,6 @@ body[data-view="simple"] .v-full{display:none}
 body[data-view="simple"] .rr-fold>summary{padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--field)}
 body:not([data-view="simple"]) .rr-fold>summary{list-style:none;pointer-events:none;margin:0 0 8px}
 body:not([data-view="simple"]) .rr-fold>summary::-webkit-details-marker{display:none}
+/* 2 エントリー条件・3 注文プランの、入力欄の見出し */
+:is(#s1,#s2) label:not(.be-check){font-size:13.5px;font-weight:700;color:var(--fg)}
+:is(#s1,#s2) label[data-target]:hover,:is(#s1,#s2) label[data-target].active{color:var(--accent)}
