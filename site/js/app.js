@@ -403,7 +403,8 @@ const els = {
   matchedItmCount: document.getElementById("matchedItmCount"),
   matchedTotalItmDays: document.getElementById("matchedTotalItmDays"),
   matchedProb: document.getElementById("matchedProb"),
-  todayMatchBadge: document.getElementById("todayMatchBadge"),
+  todayCondBanner: document.getElementById("todayCondBanner"),
+  todayAllBanner: document.getElementById("todayAllBanner"),
 
   orderCard: document.getElementById("orderCard"),
   ratioCard: document.getElementById("ratioCard"),
@@ -1564,11 +1565,33 @@ function renderConditionCard(t) {
       : t.momentumDirection === "down" ? todayMomentum <= -thresholdFrac : todayMomentum >= thresholdFrac;
   }
 
-  els.todayMatchBadge.textContent = todayMatches === null ? "データ不足" : todayMatches ? "該当する" : "該当しない";
-  els.todayMatchBadge.className = "badge " + (todayMatches === null ? "b-neutral" : todayMatches ? "b-match" : "b-nomatch");
+  renderTodayBanners(todayMatches);
 
   renderConditionMatrix(t, closes, type, thresholdFrac);
   els.condMatrixBlock.hidden = false;
+}
+
+// 本日がエントリー条件に当てはまるかを、実績の2枚のカードの一番上に出す。
+// 全エントリー日の実績は、当てはまる日も当てはまらない日も含むので、当てはまらない日は、こちらを参考にする。
+function renderTodayBanners(todayMatches) {
+  const cond = els.todayCondBanner;
+  const all = els.todayAllBanner;
+  if (!cond || !all) return;
+  const show = (el, kind, label, word, sub) => {
+    el.className = `today-banner ${kind}`;
+    el.innerHTML = `<div class="today-main">${label}<b>${word}</b></div>${sub ? `<div class="today-sub">${sub}</div>` : ""}`;
+    el.hidden = false;
+  };
+  if (todayMatches === null) {
+    show(cond, "off", "本日はこの条件に：", "データ不足", "");
+    all.hidden = true;
+  } else if (todayMatches) {
+    show(cond, "on", "本日はこの条件に：", "該当する", "本日の参考は、この「条件に当てはまった日だけ」の実績です。");
+    all.hidden = true;
+  } else {
+    show(cond, "off", "本日はこの条件に：", "該当しない", "本日は条件の外です。上の「全エントリー日」の実績を参考にしてください。");
+    show(all, "on", "本日の条件に：", "該当", "本日はエントリー条件に当てはまらないため、こちらを参考にします（条件に当てはまった日も、当てはまらない日も含む、全部の日の実績です）。");
+  }
 }
 
 // 「エントリー条件で絞り込み」の、直近7営業日の詳細マトリクス。

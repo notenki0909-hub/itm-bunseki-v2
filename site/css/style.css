@@ -679,3 +679,13 @@ body:not([data-view="simple"]) .rr-fold>summary::-webkit-details-marker{display:
 /* 2 エントリー条件・3 注文プランの、入力欄の見出し */
 :is(#s1,#s2) label:not(.be-check){font-size:13.5px;font-weight:700;color:var(--fg)}
 :is(#s1,#s2) label[data-target]:hover,:is(#s1,#s2) label[data-target].active{color:var(--accent)}
+#ratioCard label{font-size:13.5px;font-weight:700;color:var(--fg)}
+/* 本日がエントリー条件に当てはまるか(実績カードの一番上) */
+.today-banner{margin:0 0 12px;padding:10px 14px;border-radius:10px;border:2px solid var(--line);background:var(--field)}
+.today-banner[hidden]{display:none}
+.today-banner .today-main{font-size:18px;font-weight:700;color:var(--fg)}
+.today-banner .today-main b{font-size:20px}
+.today-banner.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.today-banner.on .today-main b{color:var(--accent)}
+.today-banner.off .today-main b{color:var(--muted)}
+.today-banner .today-sub{margin-top:4px;font-size:12.5px;line-height:1.6;color:var(--fg)}

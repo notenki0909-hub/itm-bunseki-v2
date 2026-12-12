@@ -460,6 +460,7 @@
     <summary><span class="t"><span class="n">6</span>過去の実績：この条件で、過去に実際どうだったか</span><span class="d">根拠＝過去の実績。ここがすべての土台です（ITM発生率・総合判定・ヒートマップ）</span></summary>
     <div class="body">
   <div id="result" class="card in-sec" hidden>
+    <div id="todayAllBanner" class="today-banner" hidden></div>
     <div class="result-head">
       <div>
         <div style="font-size:14px;font-weight:700;margin:0 0 2px">集計期間内の全エントリー日でITMになったかを判定</div>
@@ -543,6 +544,7 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
   </div>
 
   <div id="condResultCard" class="card in-sec" hidden>
+    <div id="todayCondBanner" class="today-banner" hidden></div>
     <h3 style="margin:0 0 8px;font-size:14px">2の「エントリー条件」に当てはまった日だけに絞った、過去の実績</h3>
     <p class="basis basis-act"><i></i><b>根拠：過去の実績</b>　上の実績（全エントリー日）のうち、2の「エントリー条件」に当てはまった日だけに絞って数えたものです。</p>
     <div class="summary">
@@ -559,8 +561,6 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
 （「判定する深さ」を入力した場合は、その深さ以上のITMで数えます。ラベルにも「ITM（◯ドル）」と表示されます）
 条件に当てはまった日だけで見た割合です。">
         <div class="stat-head"><span class="stat-name">ITM<span class="dep-sfx"></span>発生エントリー数の割合：</span><b id="matchedProb">―</b></div></div>
-      <div class="stat" data-target="conditionExplain" data-note="今の値動きが、上で指定した条件に当てはまるかどうかです。">
-        <div class="stat-head"><span class="stat-name">本日はこの条件に：</span><span class="badge" id="todayMatchBadge">―</span></div></div>
     </div>
   </div>
 
