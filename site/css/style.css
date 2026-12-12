@@ -566,7 +566,7 @@ details.mini#volDetails[hidden]{display:none}
 .period-min-note .period-min-ng{color:var(--gradRed);font-weight:700}
 .bs-excl{color:var(--gradRed);font-weight:700}
 
-/* ---- 初心者向け: 結論カード・入力欄の印・用語・初めての方へ ---- */
+/* ---- 初心者向け: 結論カード・入力欄の印・用語 ---- */
 .verdict-card{border:2px solid var(--accent)}
 .verdict-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:0 0 6px}
 .verdict-word{font-size:17px;font-weight:800}
@@ -588,10 +588,6 @@ details.mini#volDetails[hidden]{display:none}
 .field[data-req="opt"] > label::after{content:"任意";background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted)}
 .field label[data-target],.stat[data-target] .stat-name{text-decoration:underline dotted;text-underline-offset:3px}
 .example-btn{margin-left:8px}
-.intro{margin:10px 0;padding:10px 14px;border:2px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,transparent);font-size:14px;line-height:1.7}
-.intro[hidden]{display:none}
-.intro-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.intro ol{margin:6px 0 0;padding-left:1.4em}
 .glossary{margin:10px 0;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px 14px}
 .glossary summary{cursor:pointer;font-weight:700;font-size:14px;padding:4px 0}
 .glossary dl{margin:6px 0;display:grid;grid-template-columns:minmax(120px,max-content) 1fr;gap:6px 14px;font-size:13.5px;line-height:1.6}
@@ -699,3 +695,29 @@ body:not([data-view="simple"]) .study-fold>summary{margin:0 0 8px}
 .today-banner.warn b{color:var(--gC)}
 .today-banner.on .brs-text b{color:var(--accent)}
 body:not([data-view="simple"]) #buyRiskFold>summary{display:none}
+/* ---- 順番に入力する画面(wizard.js) ---- */
+.wiz-open-btn{margin-left:auto}
+body.wiz-open{overflow:hidden}
+.wiz{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:24px 12px;background:rgba(0,0,0,.65)}
+.wiz-box{width:100%;max-width:560px;max-height:100%;overflow:auto;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--card);outline:none}
+.wiz-title{margin:0 0 6px;font-size:18px;font-weight:700}
+.wiz-desc{margin:0 0 14px;font-size:13px;line-height:1.7;color:var(--muted)}
+.wiz-meta{margin:0 0 10px;font-size:12px;color:var(--muted)}
+.wiz-bar{display:flex;gap:4px;margin:0 0 6px}
+.wiz-bar i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.wiz-bar i.on{background:var(--accent)}
+.wiz-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.wiz-side{display:flex;flex-direction:column;gap:4px;padding:16px;text-align:left;border:2px solid var(--line);border-radius:12px;background:var(--field);color:var(--fg);cursor:pointer;font-weight:400}
+.wiz-side:hover,.wiz-side:focus-visible{border-color:var(--accent)}
+.wiz-side b{font-size:20px}
+.wiz-side span{font-size:12.5px;line-height:1.6;color:var(--muted)}
+.wiz-skip,.wiz-quit{border:0;background:none;padding:6px 0;color:var(--accent);font-size:13px;font-weight:400;cursor:pointer}
+.wiz-skip{margin-top:12px}
+.wiz-fields>*{margin:0 0 14px}
+.wiz-fields .form-row{gap:12px}
+.wiz-fields label:not(.be-check){font-size:13.5px;font-weight:700;color:var(--fg)}
+.wiz-fields label[data-target]{pointer-events:none;text-decoration:none}
+.wiz-fields .field[data-req] > label::after{display:none}
+.wiz-error{min-height:1.2em;margin:0 0 6px;font-size:13px;color:var(--gradRed)}
+.wiz-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}
+@media (max-width:520px){.wiz{padding:8px}.wiz-box{padding:14px}}

@@ -10,6 +10,7 @@ import {
   computeHv, computeHvSeries, hvPosition, hvTheory, computeEmpiricalCone,
 } from "./calc.js";
 import { computeBuyStudy, computeFixedLineTable, legWorth, computeAtr, assumedIvAt, BUY_X_LIST, BUY_ATR_MULTS, DEFAULT_ATR_MULT, ATR_PERIOD } from "./buyline.js";
+import { setupWizard, WIZARD_SEEN_KEY } from "./wizard.js";
 import { renderDayProbChart, DAY_PROB_BANDS, renderConeChart, renderHvHistoryChart, coneSwatch, coneTextColor } from "./chart.js";
 import { renderEntryHeatmap, ENTRY_HEATMAP_BANDS, renderDepthHeatmap, DEPTH_HEATMAP_BANDS, renderOtmHeatmap, OTM_HEATMAP_BANDS, OTM_RATE_BANDS } from "./heatmap.js";
 import { initThemeBar } from "./theme.js";
@@ -331,8 +332,6 @@ const els = {
   verdictCard: document.getElementById("verdictCard"),
   verdictBody: document.getElementById("verdictBody"),
   exampleBtn: document.getElementById("exampleBtn"),
-  introBox: document.getElementById("introBox"),
-  introClose: document.getElementById("introClose"),
   hvTheoryNote: document.getElementById("hvTheoryNote"),
   expiryCalendar: document.getElementById("expiryCalendar"),
   latestPrice: document.getElementById("latestPrice"),
@@ -854,8 +853,10 @@ async function onAnalyze() {
     if (autoPeriod) setStatus(`${data.symbol} の${data.closes.length}日分の終値を取得しました。集計期間は、慎重な見方の基準の「${autoPeriod}」を選びました`);
     renderTabBar();
     persistState();
+    return true;
   } catch (e) {
     setStatus(`取得に失敗しました: ${e.message}`, true);
+    return false;
   } finally {
     els.analyzeBtn.disabled = false;
   }
@@ -4099,21 +4100,65 @@ function setupViewSwitch() {
   });
 }
 
-const INTRO_KEY = "itm-tool-intro-hidden-v1";
 function setupBeginnerHelp() {
   if (els.exampleBtn) els.exampleBtn.addEventListener("click", runExample);
-  if (els.introBox) {
-    let hidden = false;
-    try { hidden = localStorage.getItem(INTRO_KEY) === "1"; } catch (e) { /* 表示する */ }
-    els.introBox.hidden = hidden;
-    els.introClose.addEventListener("click", () => {
-      els.introBox.hidden = true;
-      try { localStorage.setItem(INTRO_KEY, "1"); } catch (e) { /* 保存できなくても閉じる */ }
-    });
+}
+
+// ---- 順番に入力する画面(wizard.js)に渡す、このページの操作 ----
+async function analyzeForWizard(symbol) {
+  const previous = activeTab();
+  // 別の銘柄を分析済みのタブは残し、新しいタブで始める(前の銘柄の価格が残らないように)
+  const added = !!(previous && previous.symbol && previous.symbol !== symbol);
+  if (added) createTab();
+  els.ticker.value = symbol;
+  const ok = await onAnalyze();
+  if (ok === true) return { ok: true, error: "" };
+  const message = els.status.textContent || "株価を読み込めませんでした。";
+  if (added) { closeTab(activeTabId); switchTab(previous.id); } // 読み込めなかった新しいタブは残さない
+  return { ok: false, error: /symbol/i.test(message) ? "ティッカーが見つかりません。つづりを確認してください（米国株のみ）。" : message };
+}
+
+function wizardSummary() {
+  const t = activeTab();
+  if (!t || !t.closesFull) return "";
+  const name = els.spState ? els.spState.querySelector("b")?.textContent : "";
+  return `${t.symbol}　${name || OPTION_TYPES[t.typeKey].label}　終値 ${t.closesFull[t.closesFull.length - 1].toFixed(2)}`;
+}
+
+// 「結果を見る」: かんたん表示にして、結論カードへ移る
+function finishWizard() {
+  setView("simple");
+  const card = els.verdictCard;
+  if (!card || card.hidden) return;
+  const band = document.getElementById("topBand");
+  window.scrollTo({ top: card.getBoundingClientRect().top + window.scrollY - (band ? band.offsetHeight : 0) - 8, behavior: "smooth" });
+}
+
+function setupWizardEntry(firstVisit) {
+  const wizard = setupWizard({ page: PAGE, otherPage: OTHER_PAGE, analyze: analyzeForWizard, summary: wizardSummary, finish: finishWizard });
+  const btn = document.getElementById("wizardBtn");
+  if (btn) btn.addEventListener("click", () => wizard.open());
+  const params = new URLSearchParams(location.search);
+  if (params.get("wizard") === "1") {
+    params.delete("wizard");
+    const rest = params.toString();
+    history.replaceState(null, "", `${location.pathname}${rest ? `?${rest}` : ""}`);
+    wizard.open(0);
+  } else if (firstVisit) {
+    wizard.open();
   }
 }
 
+// 初めて開いた人(保存された入力がなく、共有リンクでもない)。保存より先に調べる
+function isFirstVisit() {
+  try {
+    return !new URLSearchParams(location.search).get("share")
+      && !localStorage.getItem(SELL_STORAGE_KEY) && !localStorage.getItem(BUY_STORAGE_KEY) && !localStorage.getItem(WIZARD_SEEN_KEY);
+  } catch (e) { return false; }
+}
+
 function init() {
+  const firstVisit = isFirstVisit();
   setupViewSwitch();
   initThemeBar("theme-bar");
   setupCellTip();
@@ -4330,6 +4375,7 @@ function init() {
       setTimeout(() => { els.buyPlanCopyHint.textContent = ""; }, 3000);
     });
   }
+  setupWizardEntry(firstVisit);
 }
 
 function debounce(fn, ms) {

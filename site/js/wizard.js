@@ -1,0 +1,205 @@
+// 順番に入力する画面(入口で売り／買いを選び、そのあと1つずつ入力する)。
+// 入力欄は作り直さず、ページの入力欄そのものを一時的にこの画面へ移し、手順を変えるとき・閉じるときに元の位置へ戻す。
+// こうすることで、入力の反映・注意書き・スプレッドの切り替えは、ページと同じ動きになる。
+
+export const WIZARD_SEEN_KEY = "itm-tool-wizard-seen-v1";
+
+const SIDES = {
+  sell: { label: "売り", text: "プレミアムを受け取る<br>プット売り・コール売り" },
+  buy: { label: "買い", text: "プレミアムを支払う<br>コール買い・プット買い" },
+};
+
+const field = (id) => document.getElementById(id)?.closest(".field") ?? null;
+const num = (id) => Number(document.getElementById(id)?.value) || 0;
+const isSpread = () => document.body.dataset.mode === "sp";
+
+// 手順の定義。els=この手順で表示する入力欄、check=「次へ」の前の確認(問題があれば文を返す)
+function steps(page) {
+  return [
+    {
+      title: "分析する銘柄のティッカーを入れてください",
+      desc: "米国株のみ対応しています。「次へ」を押すと、株価を読み込みます。",
+      els: () => [field("ticker")],
+    },
+    {
+      title: "取引の種類を選んでください",
+      desc: "プットかコールかを選びます。右のボタンで、単体の取引とスプレッド注文を切り替えます。",
+      els: () => [field("typeSelect")],
+    },
+    {
+      title: "エントリー条件を確認してください",
+      desc: "エントリーの前提にする値動きです。初期値を入れてあります。変えない場合は、そのまま「次へ」を押してください。",
+      els: () => [
+        ...document.querySelectorAll("#conditionCard .form-row"),
+        document.getElementById("conditionModeNote"),
+        document.getElementById("condGate"),
+      ],
+    },
+    {
+      title: "満期日と権利行使価格を入れてください",
+      desc: "権利行使価格は、証券会社のオプション表で選んだ価格です。買いの権利行使価格の欄があるときは、2つとも入れてください。",
+      descNaked: "権利行使価格は、証券会社のオプション表で選んだ価格です。空欄のときは、欄の下に出る値を使います。",
+      els: () => [field("windowDateInput"), field("rrSellStrikeInput"), field("rrBuyStrikeInput")],
+      check: () => {
+        if (!isSpread()) return "";
+        if (!(num("rrSellStrikeInput") > 0) && page === "sell") return "スプレッド注文は、2つの権利行使価格を入れてください。";
+        if (!(num("rrBuyStrikeInput") > 0)) return "スプレッド注文は、2つの権利行使価格を入れてください。";
+        const warn = document.getElementById("rrBuyStrikeWarn")?.textContent.trim();
+        return warn || "";
+      },
+    },
+    {
+      title: page === "sell" ? "受け取るプレミアムを入れてください" : "支払うプレミアムを入れてください",
+      desc: "1株あたりの価格です。オプション表の価格を入れてください。",
+      els: () => (page === "sell"
+        ? [document.querySelector("#planInputsCard .ord-premmode, .wiz-fields .ord-premmode"), field("rrPremiumInput")]
+        : [field("rrPayPremiumInput"), field("rrRecvPremiumInput")]),
+      check: () => (num(page === "sell" ? "rrPremiumInput" : "rrPayPremiumInput") > 0 ? "" : "プレミアムを入れてください。"),
+    },
+    {
+      title: "資金と発注する枚数を入れてください",
+      desc: "損失が資金の2%に収まるかを確かめるために使います。入れなくても、結果は見られます。",
+      els: () => [field("riskCapitalInput"), field("planQtyInput")],
+    },
+  ];
+}
+
+/**
+ * @param {object} api
+ *  page: "sell" | "buy" / otherPage: もう一方のページ
+ *  analyze(symbol): 株価を読み込む。{ ok, error } を返す
+ *  summary(): 見出しの下に出す、いまの注文の要約
+ *  finish(): 最後の「結果を見る」のあとの処理
+ */
+export function setupWizard(api) {
+  const list = steps(api.page);
+  let root = null;
+  let borrowed = []; // [目印, 要素]
+  let index = -1; // -1=入口
+
+  const seen = () => { try { localStorage.setItem(WIZARD_SEEN_KEY, "1"); } catch (e) { /* 保存できなくても動く */ } };
+
+  const giveBack = () => {
+    for (const [mark, el] of borrowed.reverse()) {
+      mark.parentNode.insertBefore(el, mark);
+      mark.remove();
+    }
+    borrowed = [];
+  };
+  const borrow = (el, into) => {
+    if (!el) return;
+    const mark = document.createComment("wizard");
+    el.parentNode.insertBefore(mark, el);
+    into.appendChild(el);
+    borrowed.push([mark, el]);
+  };
+
+  const close = () => {
+    if (!root) return;
+    giveBack();
+    root.remove();
+    root = null;
+    document.body.classList.remove("wiz-open");
+    seen();
+  };
+
+  const q = (sel) => root.querySelector(sel);
+  const setError = (text) => { q(".wiz-error").textContent = text || ""; };
+
+  const renderEntry = () => {
+    index = -1;
+    giveBack();
+    q(".wiz-box").innerHTML = `<div class="wiz-title">どちらの注文を確認しますか？</div>
+      <p class="wiz-desc">選ぶと、1つずつ順番に入力する画面に進みます。</p>
+      <div class="wiz-sides">${Object.entries(SIDES).map(([key, s]) => `<button type="button" class="wiz-side" data-side="${key}"><b>${s.label}</b><span>${s.text}</span></button>`).join("")}</div>
+      <button type="button" class="wiz-skip" data-wiz="close">順番に入力せず、いまの画面を使う</button>`;
+  };
+
+  const renderStep = (i) => {
+    giveBack();
+    index = i;
+    const step = list[i];
+    q(".wiz-box").innerHTML = `<div class="wiz-bar">${list.map((_, k) => `<i class="${k <= i ? "on" : ""}"></i>`).join("")}</div>
+      <div class="wiz-meta"></div>
+      <div class="wiz-title"></div>
+      <p class="wiz-desc"></p>
+      <div class="wiz-fields"></div>
+      <p class="wiz-error" role="alert"></p>
+      <div class="wiz-foot">
+        <button type="button" class="btn-outline" data-wiz="back">戻る</button>
+        <button type="button" class="wiz-quit" data-wiz="close">やめる</button>
+        <button type="button" data-wiz="next">${i === list.length - 1 ? "結果を見る" : "次へ"}</button>
+      </div>`;
+    q(".wiz-meta").textContent = `${i + 1} / ${list.length}${i > 0 ? `　${api.summary()}` : `　${SIDES[api.page].label}`}`;
+    q(".wiz-title").textContent = step.title;
+    q(".wiz-desc").textContent = step.descNaked && !isSpread() ? step.descNaked : step.desc;
+    for (const el of step.els()) borrow(el, q(".wiz-fields"));
+    q(".wiz-box").scrollTop = 0;
+  };
+
+  const next = async () => {
+    const button = q('[data-wiz="next"]');
+    if (!button || button.disabled) return;
+    setError("");
+    if (index === 0) {
+      const symbol = document.getElementById("ticker").value.trim().toUpperCase();
+      if (!symbol) return setError("ティッカーを入力してください。");
+      button.disabled = true;
+      button.textContent = "読み込み中…";
+      giveBack(); // 読み込み中にタブが切り替わることがあるので、入力欄は先に戻す
+      const result = await api.analyze(symbol);
+      if (!root) return undefined;
+      if (!result.ok) {
+        renderStep(0);
+        return setError(result.error);
+      }
+      return renderStep(1);
+    }
+    const message = list[index].check ? list[index].check() : "";
+    if (message) return setError(message);
+    if (index < list.length - 1) return renderStep(index + 1);
+    close();
+    return api.finish();
+  };
+
+  const onClick = (e) => {
+    const side = e.target.closest("[data-side]");
+    if (side) {
+      if (side.dataset.side === api.page) return renderStep(0);
+      seen();
+      location.href = `${api.otherPage}?wizard=1`;
+      return undefined;
+    }
+    const act = e.target.closest("[data-wiz]")?.dataset.wiz;
+    if (act === "close") return close();
+    if (act === "back") return index > 0 ? renderStep(index - 1) : renderEntry();
+    if (act === "next") return next();
+    return undefined;
+  };
+
+  // Enter は「次へ」にする(ティッカー欄の Enter で分析が二重に走らないよう、欄より先に受け取る)
+  const onKey = (e) => {
+    if (e.key === "Escape") { e.stopPropagation(); close(); return; }
+    if (e.key !== "Enter" || e.target.tagName !== "INPUT") return;
+    const dropdown = document.getElementById("tickerHistoryDropdown");
+    if (index === 0 && dropdown && !dropdown.hidden && dropdown.querySelector(".active")) return;
+    e.preventDefault();
+    e.stopPropagation();
+    next();
+  };
+
+  const open = (atStep) => {
+    if (root) return;
+    root = document.createElement("div");
+    root.className = "wiz";
+    root.innerHTML = '<div class="wiz-box" role="dialog" aria-modal="true" aria-label="順番に入力する" tabindex="-1"></div>';
+    root.addEventListener("click", onClick);
+    root.addEventListener("keydown", onKey, true);
+    document.body.appendChild(root);
+    document.body.classList.add("wiz-open");
+    if (atStep === undefined) renderEntry(); else renderStep(atStep);
+    q(".wiz-box").focus();
+  };
+
+  return { open, close };
+}
