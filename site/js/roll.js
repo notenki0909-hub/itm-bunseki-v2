@@ -2,7 +2,7 @@
 import { initThemeBar } from "./theme.js";
 import { rollSimple, rollDetail } from "./rollCalc.js";
 import { computeHv, hvTheory, computeItmAnalysis } from "./calc.js";
-import { tradingDaysBetween, previousTradingDay } from "./usMarket.js";
+import { tradingDaysBetween, previousTradingDay, WEEKDAY_JA, weekday } from "./usMarket.js";
 
 const STORAGE_KEY = "itm-roll-v1";
 const $ = (id) => document.getElementById(id);
@@ -10,6 +10,7 @@ const els = {
   modeSimple: $("modeSimple"), modeDetail: $("modeDetail"), modeHint: $("modeHint"),
   oldSell: $("rollOldSell"), oldBuy: $("rollOldBuy"), q0: $("rollQ0"),
   newSell: $("rollNewSell"), newBuy: $("rollNewBuy"), q1: $("rollQ1"),
+  oldExpiry: $("rollOldExpiry"), oldExpiryHint: $("rollOldExpiryHint"), expiryHint: $("rollExpiryHint"),
   p0: $("rollP0"), b: $("rollB"), n: $("rollN"), nLabel: $("rollNLabel"), x: $("rollX"),
   inputNote: $("rollInputNote"),
   resultCard: $("rollResultCard"), summary: $("rollSummary"), resultNote: $("rollResultNote"),
@@ -17,10 +18,11 @@ const els = {
   itmCard: $("rollItmCard"), ticker: $("rollTicker"), expiry: $("rollExpiry"), itmBtn: $("rollItmBtn"),
   itmStatus: $("rollItmStatus"), itmSummary: $("rollItmSummary"), itmNote: $("rollItmNote"),
 };
-const INPUT_KEYS = ["oldSell", "oldBuy", "q0", "newSell", "newBuy", "q1", "p0", "b", "n", "x", "ticker", "expiry"];
+const INPUT_KEYS = ["oldSell", "oldBuy", "q0", "newSell", "newBuy", "q1", "p0", "b", "n", "x", "ticker", "expiry", "oldExpiry"];
 
 let mode = "simple"; // "simple" | "detail"
 let itmPrice = null; // ITM確率の目安を取得したときの最新の終値(グラフの現在値の線に使う)
+let itmAsOf = null; // その終値の日付(残り営業日を数える基準日にする)
 
 // ---- 保存・復元 ----
 function save() {
@@ -89,8 +91,36 @@ function applyMode() {
   render();
 }
 
+// ---- 満期日(任意)。入力欄の下に、残りの営業日数と、延ばす日数を出す。損益の計算には使わない ----
+function etTodayYmd() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+// 入力された日付を、満期日として数える営業日にする(休場日は直前の営業日)。入力途中の年は扱わない
+function expiryDay(value) {
+  return /^20\d\d-\d\d-\d\d$/.test(value) ? previousTradingDay(value) : null;
+}
+const dayText = (ymd) => `${ymd.slice(5).replace("-", "/")}（${WEEKDAY_JA[weekday(ymd)]}）`;
+
+function renderExpiryHints() {
+  // 基準日は分析ページと同じ: 株価を取得済みなら最新の終値の日、未取得なら米国の今日(休場日なら直近の営業日)
+  const asOf = itmAsOf ?? previousTradingDay(etTodayYmd());
+  const oldDay = expiryDay(els.oldExpiry.value), newDay = expiryDay(els.expiry.value);
+  const remain = (d) => (d < asOf ? "満期日を過ぎています" : `残り${tradingDaysBetween(asOf, d)}営業日`);
+  const holiday = (value, d) => (value === d ? "" : `（休場日のため${dayText(d)}で数えます）`);
+  els.oldExpiryHint.textContent = oldDay ? remain(oldDay) + holiday(els.oldExpiry.value, oldDay) : "";
+  if (!newDay) { els.expiryHint.textContent = ""; return; }
+  let ext = "";
+  if (oldDay) {
+    if (newDay > oldDay) ext = `既存より${tradingDaysBetween(oldDay, newDay)}営業日先`;
+    else if (newDay < oldDay) ext = `既存より${tradingDaysBetween(newDay, oldDay)}営業日前`;
+    else ext = "既存と同じ満期";
+  }
+  els.expiryHint.textContent = [remain(newDay), ext].filter(Boolean).join("・") + holiday(els.expiry.value, newDay);
+}
+
 // ---- 結果の描画 ----
 function render() {
+  renderExpiryHints();
   const p0 = num(els.p0), b = num(els.b), n = num(els.n);
   const q0 = num(els.q0) ?? 1, q1 = num(els.q1) ?? 1;
   const xPct = num(els.x);
@@ -255,7 +285,7 @@ async function runItm() {
   const expiry = els.expiry.value;
   const K = num(els.newSell);
   if (!symbol) { setStatus("ティッカーを入力してください。", true); return; }
-  if (!expiry) { setStatus("新規の満期日を入力してください。", true); return; }
+  if (!expiry) { setStatus("上の「新規建玉」の満期日を入力してください。", true); return; }
   if (!(K > 0)) { setStatus("新規の売りの権利行使価格を入力してください。", true); return; }
   els.itmBtn.disabled = true;
   setStatus("取得中…");
@@ -281,6 +311,7 @@ async function runItm() {
     const actTouch = an.entryCount ? an.overallItmProb : null;
     const actExp = an.entryCount ? an.dayProb[days - 1] ?? null : null;
     itmPrice = price;
+    itmAsOf = asOf;
     const dist = th.distancePct;
     const items = [
       statCard({ name: "最新の終値", value: fmt(price), sub: `${data.symbol}（${asOf}）`, note: "取得できた最新営業日の終値です。グラフに、現在値の線として表示します。" }),
@@ -322,6 +353,15 @@ function init() {
   for (const k of INPUT_KEYS) els[k].addEventListener("input", onInput);
   els.modeSimple.addEventListener("click", () => { mode = "simple"; save(); applyMode(); });
   els.modeDetail.addEventListener("click", () => { mode = "detail"; save(); applyMode(); });
+  // 満期日・新規の売りの権利行使価格を変えたら、前の条件で出した確率は消す
+  const clearItm = () => {
+    if (!els.itmSummary.innerHTML) return;
+    els.itmSummary.innerHTML = "";
+    els.itmNote.textContent = "";
+    els.itmStatus.textContent = "条件が変わりました。もう一度「ITM確率を表示」を押してください。";
+  };
+  els.expiry.addEventListener("input", clearItm);
+  els.newSell.addEventListener("input", clearItm);
   els.itmBtn.addEventListener("click", () => { save(); runItm(); });
   // 画面の幅が600pxをまたいだら、グラフを描き直す
   narrowScreen.addEventListener("change", () => { if (lastChartResult && !els.chartCard.hidden) renderChart(lastChartResult); });
