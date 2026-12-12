@@ -126,7 +126,6 @@ body[data-group="buy"] [data-only="sell"],
 body[data-group="sell"] [data-only="buy"],
 body[data-mode="naked"] [data-only="sp"],
 body[data-mode="sp"] [data-only="naked"]{display:none}
-.order-head{display:flex;align-items:center;gap:12px;margin:0 0 8px}
 .sp-btn{padding:5px 12px;font-size:13px;border-radius:999px;background:var(--field);color:var(--fg);border:1px solid var(--line);cursor:pointer}
 .sp-btn[hidden]{display:none}
 .sp-btn:hover{border-color:var(--accent);color:var(--accent)}
@@ -587,7 +586,6 @@ details.mini#volDetails[hidden]{display:none}
 .field[data-req="must"] > label::after{content:"必須";background:color-mix(in srgb,var(--gradRed) 16%,transparent);color:var(--gradRed)}
 .field[data-req="rec"] > label::after{content:"推奨";background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 .field[data-req="opt"] > label::after{content:"任意";background:color-mix(in srgb,var(--muted) 18%,transparent);color:var(--muted)}
-.where-hint{display:block;margin-top:2px}
 .field label[data-target],.stat[data-target] .stat-name{text-decoration:underline dotted;text-underline-offset:3px}
 .example-btn{margin-left:8px}
 .intro{margin:10px 0;padding:10px 14px;border:2px solid var(--accent);border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,transparent);font-size:14px;line-height:1.7}

@@ -431,7 +431,6 @@ const els = {
   ratioBody: document.getElementById("ratioBody"),
   ratioNote: document.getElementById("ratioNote"),
   orderLine: document.getElementById("orderLine"),
-  orderTypeLabel: document.getElementById("orderTypeLabel"),
   orderMaxLossField: document.getElementById("orderMaxLossField"),
   orderMaxLoss: document.getElementById("orderMaxLoss"),
   orderMaxLossHint: document.getElementById("orderMaxLossHint"),
@@ -1777,8 +1776,6 @@ function renderOrderCard(t) {
   const latest = closes[closes.length - 1];
   // 売りの権利行使価格(入力があればその値。なければ、比率から決めた整数の値)
   const todayStrike = ratioStrike;
-
-  els.orderTypeLabel.textContent = `：${isSp ? labels.spread : labels.naked}`;
 
   const fmt = (v) => v.toFixed(2);
   // 売り系スプレッド(ブルプット/ベアコール)は、最大損失額(差額−受取プレミアム額)を利確割合の右に表示する

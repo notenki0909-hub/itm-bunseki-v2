@@ -151,15 +151,14 @@
     <summary><span class="t"><span class="n">2</span>注文プラン</span><span class="d">「こう注文したい」という内容を、ここに入れます。入力欄は、1のティッカーと、ここだけです。分析は、このプランについて行います</span></summary>
     <div class="body">
       <div class="card in-sec" id="planInputsCard">
-        <div class="order-head">
-          <h3 style="margin:0;font-size:14px">注文の内容<span id="orderTypeLabel" style="font-size:14px;font-weight:400;color:var(--muted)"></span></h3>
-          <button id="spBtn" type="button" class="sp-btn" aria-pressed="false" title="単体注文とスプレッド(ブルプット・ベアコール・ブルコール・ベアプット)の注文を切り替えます。使わない側の入力欄は非表示になり、入力値は保持されます">SP</button>
-        </div>
         <p class="sub" style="margin:0 0 10px">注文の条件を、ここにまとめます。「ブルプットへ切替」などのボタンで、スプレッド注文（SP）と単体注文を切り替えられます。ティッカーは、一番上の「1 最低条件」で入力して、「分析する」を押してください。</p>
         <div class="form-row">
         <div data-req="must" class="field">
           <label for="typeSelect">取引タイプ</label>
-          <select id="typeSelect"></select>
+          <div class="field-inline">
+            <select id="typeSelect"></select>
+            <button id="spBtn" type="button" class="sp-btn" aria-pressed="false" title="単体注文とスプレッド(ブルプット・ベアコール・ブルコール・ベアプット)の注文を切り替えます。使わない側の入力欄は非表示になり、入力値は保持されます">SP</button>
+          </div>
         </div>
         <div data-req="must" class="field">
           <label for="windowDateInput" data-note="オプションの満期日を、日付で入力します（日付の欄をクリックすると、カレンダーから選べます）。
@@ -230,7 +229,6 @@
 スプレッドの場合は、差し引き後の正味の額（受取−支払い）を入力してください。
 損益分岐点・最大損失額などに使います。">受取プレミアム額</label>
         <input id="rrPremiumInput" type="number" step="0.01" min="0" placeholder="例: 1.20">
-        <span class="field-hint where-hint">どこを見る：証券会社のオプションチェーンで、その権利行使価格の、売値と買値の中間あたり（スプレッドは、差し引き後の正味）</span>
         <span class="field-hint" id="rrPremiumHint"></span>
       </div>
       <div data-req="opt" class="field" data-only="sell">
@@ -246,7 +244,6 @@
 下の「IVとHVの比較」と、「株価が動いたときの現在値の目安（ストレステスト）」の計算に使います。
 空欄の場合は、入力した受取プレミアム額に合うIVをツールが逆算して使います（売り脚と買い脚は同じIVとみなします）。">IV（売り建て側）(%)</label>
         <input id="rrIvSellInput" type="number" step="0.1" min="0" placeholder="例: 38（空欄=自動）">
-        <span class="field-hint where-hint">どこを見る：オプションチェーンの「IV」の列。空欄でも、プレミアムから計算します</span>
       </div>
       <div data-only="sell">
         <div data-req="opt" class="field" data-only="sp">
