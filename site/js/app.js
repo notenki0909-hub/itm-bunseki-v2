@@ -1220,6 +1220,16 @@ function stopPriceFromLimit(model, ivSell, ivBuy, target) {
   return (lo + hi) / 2;
 }
 let lastCone = null; // 直近のdrawConeの引数(表示の切替での描き直し用)
+// スマホの幅では、グラフを小さい寸法で描く(640の図を縮めると、文字が読めなくなる)
+const narrowScreen = window.matchMedia("(max-width:600px)");
+let lastDayProb = null; // 直近の「日ごとのITM確率」の引数(幅が変わったときの描き直し用)
+function drawDayProb() {
+  if (lastDayProb) els.chartWrap.innerHTML = renderDayProbChart(...lastDayProb, narrowScreen.matches);
+}
+narrowScreen.addEventListener("change", () => {
+  drawDayProb();
+  if (lastCone) drawCone(lastCone.t, lastCone.iv);
+});
 function setupConeFocus() {
   const btn = document.getElementById("coneFocusBtn");
   btn.addEventListener("click", () => {
@@ -1259,10 +1269,14 @@ function drawCone(t, iv) {
   const sigmaText = ivSigma !== null
     ? `HV ${Math.abs(theory.zScore).toFixed(2)}σ／IV ${Math.abs(iv.thIv.zScore).toFixed(2)}σ${side}`
     : `${Math.abs(theory.zScore).toFixed(2)}σ${side}`;
+  const narrow = narrowScreen.matches;
   wrap.innerHTML = renderConeChart({
+    narrow,
+    halfShort: `半分 ${shiftTradingDays(cb.expiryDate, Math.round(days / 2)).slice(5)}`,
+    markShort: `2週間前 ${shiftTradingDays(cb.expiryDate, MARK_BEFORE_EXPIRY).slice(5)}`,
     pastCloses: cb.pastCloses, price: cb.price, days, sigmaPct: theory.sigmaPct, barrier: theory.barrier, itmWhen: cb.type.itmWhen,
-    nowLabel: `いま（${cb.asOfDate.slice(5)}）`, expiryLabel: `満期 ${cb.expiryDate.slice(5)}（${days}営業日後）`,
-    barrierLabel: `${beIsBarrier ? "損益分岐点（判定の基準）" : "ITMの水準"} ${theory.barrier.toFixed(2)}（${dist >= 0 ? "+" : ""}${pct(dist)}）`,
+    nowLabel: `いま（${cb.asOfDate.slice(5)}）`, expiryLabel: narrow ? `満期 ${cb.expiryDate.slice(5)}` : `満期 ${cb.expiryDate.slice(5)}（${days}営業日後）`,
+    barrierLabel: `${beIsBarrier ? (narrow ? "損益分岐点" : "損益分岐点（判定の基準）") : "ITMの水準"} ${theory.barrier.toFixed(2)}（${dist >= 0 ? "+" : ""}${pct(dist)}）`,
     markBefore: days > MARK_BEFORE_EXPIRY ? MARK_BEFORE_EXPIRY : null,
     markLabel: `2週間前（満期${MARK_BEFORE_EXPIRY}営業日前） ${shiftTradingDays(cb.expiryDate, MARK_BEFORE_EXPIRY).slice(5)}`,
     // 満期までの期間の半分(2週間前より前にあるときだけ)
@@ -1318,7 +1332,7 @@ function drawCone(t, iv) {
   }
   const halfDays = Math.round(days / 2);
   if (days > MARK_BEFORE_EXPIRY) {
-    items.push(li("mark", "灰色の縦線", `${halfDays > MARK_BEFORE_EXPIRY ? `満期までの期間の半分（残り${halfDays}営業日。値は線の左）と、` : ""}2週間前（満期の${MARK_BEFORE_EXPIRY}営業日前。値は線の右）。それぞれ、その日の日付と、そのときのHV・IVの±1σの株価を表示します`));
+    items.push(li("mark", "灰色の縦線", `${halfDays > MARK_BEFORE_EXPIRY ? `満期までの期間の半分（残り${halfDays}営業日${narrowScreen.matches ? "" : "。値は線の左"}）と、` : ""}2週間前（満期の${MARK_BEFORE_EXPIRY}営業日前${narrowScreen.matches ? "" : "。値は線の右"}）。それぞれ、その日の日付と、そのときのHV・IVの±1σの株価を${narrowScreen.matches ? "、図のすぐ下に" : ""}表示します`));
   }
   const btnF = document.getElementById("coneFocusBtn");
   btnF.textContent = coneFocus ? "全体表示に戻す" : "ITMの水準の拡大図を見る";
@@ -1451,7 +1465,8 @@ function renderMainAnalysis(t) {
     : (analysis.overallItmProb * 100).toFixed(1) + "%";
   const group = typeGroup(t.typeKey);
   renderRecoveryStats(closes, t, type, depthPct, group);
-  els.chartWrap.innerHTML = renderDayProbChart(analysis.dayProb, group, otmMode ? "otm" : "itm");
+  lastDayProb = [analysis.dayProb, group, otmMode ? "otm" : "itm"];
+  drawDayProb();
   els.heatmapWrap.innerHTML = renderEntryHeatmap(analysis.perEntry, t.windowDays, group,
     depthDollar > 0 ? (otmMode ? `／OTM＝ITM(${depthDollar}ドル以上)ではなかった日` : `(${depthDollar}ドル以上)`) : "",
     otmMode ? "otm" : "itm");

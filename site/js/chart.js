@@ -35,23 +35,26 @@ function barColor(v, group) {
  * @param {'itm'|'otm'} mode "otm"のときは、各営業日のOTM確率(=1−ITM確率)を、OTM率の7段階配色で表示する
  * @returns {string} SVG文字列
  */
-export function renderDayProbChart(dayProb, group, mode = "itm") {
+// narrow=true は、スマホの幅向け。横の寸法を小さくして描くので、文字が縮まずに読める
+export function renderDayProbChart(dayProb, group, mode = "itm", narrow = false) {
   const isOtm = mode === "otm";
-  const w = 640;
-  const barGap = 2;
-  const leftPad = 34;
-  const rightPad = 8;
+  const w = narrow ? 360 : 640;
+  const leftPad = narrow ? 40 : 34;
+  const rightPad = narrow ? 13 : 8; // 右端の日数(3桁)が切れないように
   const topPad = 10;
-  const bottomPad = 22;
-  const chartH = 160;
+  const bottomPad = narrow ? 24 : 22;
+  const chartH = narrow ? 170 : 160;
+  const font = narrow ? 11 : 9;
   const h = topPad + chartH + bottomPad;
   const n = dayProb.length;
-  const barW = n > 0 ? (w - leftPad - rightPad) / n - barGap : 0;
+  const slot = n > 0 ? (w - leftPad - rightPad) / n : 0;
+  const barGap = !narrow || slot > 5 ? 2 : slot > 2.5 ? 0.7 : 0; // 狭い幅で日数が多いときは、すき間を詰める
+  const barW = n > 0 ? slot - barGap : 0;
 
   let bars = "";
   let hits = ""; // クリックで説明を出すための、各営業日の列全体を覆う透明な領域(ITM率0%の棒もクリックできるように)
   let labels = "";
-  const labelStep = Math.max(1, Math.ceil(n / 15));
+  const labelStep = Math.max(1, Math.ceil(n / (narrow ? 7 : 15)));
 
   for (let i = 0; i < n; i++) {
     const v = dayProb[i] === null ? null : (isOtm ? 1 - dayProb[i] : dayProb[i]);
@@ -62,15 +65,16 @@ export function renderDayProbChart(dayProb, group, mode = "itm") {
     bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" fill="${color}"></rect>`;
     const tip = `${i + 1}営業日後${isOtm ? "のOTM" : ""}: ${v === null ? "データ不足" : (v * 100).toFixed(1) + "%"}`;
     hits += `<rect class="chart-hit" data-tip="${tip}" x="${(x - barGap / 2).toFixed(1)}" y="${topPad}" width="${(barW + barGap).toFixed(1)}" height="${chartH}" fill="transparent"></rect>`;
-    if ((i + 1) % labelStep === 0 || i === 0 || i === n - 1) {
-      labels += `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 6}" font-size="9" text-anchor="middle" fill="var(--muted)">${i + 1}</text>`;
+    const tooCloseToLast = narrow && i !== n - 1 && n - (i + 1) < labelStep * 0.6; // 最後の数字と重なる目盛りは出さない
+    if (((i + 1) % labelStep === 0 || i === 0 || i === n - 1) && !tooCloseToLast) {
+      labels += `<text x="${(x + barW / 2).toFixed(1)}" y="${h - 6}" font-size="${font}" text-anchor="middle" fill="var(--muted)">${i + 1}</text>`;
     }
   }
 
   const gridLines = [0, 0.25, 0.5, 0.75, 1].map((f) => {
     const y = topPad + chartH * (1 - f);
     return `<line x1="${leftPad}" y1="${y.toFixed(1)}" x2="${w - rightPad}" y2="${y.toFixed(1)}" stroke="var(--line)" stroke-width="1"/>` +
-      `<text x="${leftPad - 6}" y="${(y + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="var(--muted)">${Math.round(f * 100)}%</text>`;
+      `<text x="${leftPad - 6}" y="${(y + 3).toFixed(1)}" font-size="${font}" text-anchor="end" fill="var(--muted)">${Math.round(f * 100)}%</text>`;
   }).join("");
 
   return `<svg viewBox="0 0 ${w} ${h}" class="chart" role="img" aria-label="過去の営業日ごとの${isOtm ? "OTM" : "ITM"}確率">` +
@@ -138,11 +142,22 @@ export const coneTextColor = (key) => CONE_STYLE[key].text || CONE_STYLE[key].st
  * @param {boolean} p.focus trueなら、縦軸を「ITMの水準のまわり」に絞った拡大図にする(ITMの水準と、満期時の各線が近い範囲)
  * @param {{lo:number[],hi:number[],min:number[],max:number[]}|null} p.empCone 過去の実績の帯(営業日ごとの変化率。k=0〜days)。あれば、約68%の範囲を灰色の帯、最小・最大を点線で重ねる
  */
-export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, itmWhen, nowLabel = "いま", expiryLabel = "満期", barrierLabel = "ITMの水準", markBefore = null, markLabel = "", halfBefore = null, halfLabel = "", ivSigmaPct = null, empCone = null, vScale = 2, focus = false, breakEven = null, itmStrike = null, stopLine = null, limitLine = null, stopLabel = "損切ライン", limitLabel = "資金2%の線" }) {
-  const w = 640;
-  const h = Math.round(300 * vScale); // 縦の高さ。基準は300(倍率1)
-  const padL = 50;
-  const padR = 112; // 右端の価格ラベルの幅(権利行使価格・手仕舞いの線などの長いラベルが切れないように)
+export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, itmWhen, nowLabel = "いま", expiryLabel = "満期", barrierLabel = "ITMの水準", markBefore = null, markLabel = "", halfBefore = null, halfLabel = "", ivSigmaPct = null, empCone = null, vScale = 2, focus = false, breakEven = null, itmStrike = null, stopLine = null, limitLine = null, stopLabel = "損切ライン", limitLabel = "資金2%の線", narrow = false, halfShort = "", markShort = "" }) {
+  // narrow=true は、スマホの幅向け。横の寸法を小さくして描く(文字が縮まない)。
+  // 右端の名前は短くし、途中の縦線の±1σの株価は、図に書かず、図の下に文章で出す
+  const w = narrow ? 360 : 640;
+  const h = Math.round((narrow ? 230 : 300) * vScale); // 縦の高さ。基準は300(倍率1)
+  const padL = narrow ? 34 : 50;
+  const fs = narrow ? 11 : 10.5;
+  // 右端の価格ラベルの幅(権利行使価格・手仕舞いの線などの長いラベルが切れないように)
+  const textW = (t) => [...t].reduce((a, ch) => a + (ch.charCodeAt(0) < 256 || ch === "−" || ch === "×" ? 6.3 : 11), 0);
+  const names = narrow
+    ? { max: "最大", hi: "84%", lo: "16%", min: "最小", be: "損益分岐", limit: "資金2%", stop: stopLabel.startsWith("手仕舞い") ? "手仕舞い" : "損切" }
+    : { max: "実績最大", hi: "実績84%", lo: "実績16%", min: "実績最小", be: "損益分岐点", limit: limitLabel, stop: stopLabel };
+  const longest = [`いま ${price.toFixed(1)}`, `HV +1σ ${(price * (1 + sigmaPct)).toFixed(1)}`, `権利行使 ${(itmStrike ?? barrier).toFixed(1)}`, `手仕舞い ${(stopLine ?? price).toFixed(1)}`, `損益分岐 ${(breakEven ?? price).toFixed(1)}`];
+  const need = Math.ceil(Math.max(...longest.map(textW))) + 9;
+  const hasStopLabel = stopLine !== null && Number.isFinite(stopLine) ? Math.ceil(textW(`${stopLabel} ${stopLine.toFixed(1)}`) * fs / 11) + 9 : 0;
+  const padR = narrow ? need : Math.max(112, hasStopLabel); // 広い幅でも、長い名前の手仕舞いの線は、切れないように広げる
   const padT = 14;
   const padB = 58; // 下に、満期までの半分・2週間前の日付を2段で出すため、広く取る
   const nPast = Math.max(1, pastCloses.length - 1);
@@ -191,7 +206,7 @@ export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, it
   for (let i = 0; i <= gridN; i++) {
     const v = yMin + ((yMax - yMin) * i) / gridN;
     grid += `<line x1="${padL}" y1="${f(y(v))}" x2="${xEnd}" y2="${f(y(v))}" stroke="var(--line)" stroke-width="1"/>`
-      + `<text x="${padL - 6}" y="${f(y(v) + 3)}" font-size="10" text-anchor="end" fill="var(--muted)">${v.toFixed(v >= 100 ? 0 : 1)}</text>`;
+      + `<text x="${padL - 6}" y="${f(y(v) + 3)}" font-size="${narrow ? 11 : 10}" text-anchor="end" fill="var(--muted)">${v.toFixed(v >= 100 ? 0 : 1)}</text>`;
   }
 
   // コーン(±1σ・±2σ)
@@ -248,7 +263,7 @@ export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, it
     ? `<line x1="${f(xNow)}" y1="${f(ylim)}" x2="${f(xEnd)}" y2="${f(ylim)}" stroke="${CONE_STYLE.limit.stroke}" stroke-width="${CONE_STYLE.limit.width}" stroke-dasharray="${CONE_STYLE.limit.dash}"/>`
     : "";
   // ITMの水準(または損益分岐点)のラベル。いまの株価の点・線と重ならないよう、少し右にずらし、文字のまわりを背景色で縁取る(線の上でも読める)
-  const barrierText = `<text x="${f(xNow + (xEnd - xNow) * 0.16)}" y="${f(itmWhen === "below" ? yb + 13 : yb - 5)}" font-size="11" font-weight="700" fill="var(--gradRed)" stroke="var(--card)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${barrierLabel}</text>`;
+  const barrierText = `<text x="${f(xNow + (narrow ? 5 : (xEnd - xNow) * 0.16))}" y="${f(itmWhen === "below" ? yb + 13 : yb - 5)}" font-size="11" font-weight="700" fill="var(--gradRed)" stroke="var(--card)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${barrierLabel}</text>`;
 
   // 過去の株価
   const pastPts = pastCloses.map((c, k) => `${f(xPast(k))},${f(y(c))}`).join(" ");
@@ -277,40 +292,45 @@ export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, it
   if (empCone) {
     const e = (arr) => price * (1 + arr[arr.length - 1]);
     labItems.push(
-      { v: e(empCone.max), text: `実績最大 ${e(empCone.max).toFixed(1)}`, color: "var(--fg)" },
-      { v: e(empCone.hi), text: `実績84% ${e(empCone.hi).toFixed(1)}`, color: "var(--muted)" },
-      { v: e(empCone.lo), text: `実績16% ${e(empCone.lo).toFixed(1)}`, color: "var(--muted)" },
-      { v: e(empCone.min), text: `実績最小 ${e(empCone.min).toFixed(1)}`, color: "var(--fg)" },
+      { v: e(empCone.max), text: `${names.max} ${e(empCone.max).toFixed(1)}`, color: "var(--fg)" },
+      { v: e(empCone.hi), text: `${names.hi} ${e(empCone.hi).toFixed(1)}`, color: "var(--muted)" },
+      { v: e(empCone.lo), text: `${names.lo} ${e(empCone.lo).toFixed(1)}`, color: "var(--muted)" },
+      { v: e(empCone.min), text: `${names.min} ${e(empCone.min).toFixed(1)}`, color: "var(--fg)" },
     );
   }
   if (itmStrike !== null && Number.isFinite(itmStrike)) {
     labItems.push({ v: itmStrike, text: `権利行使 ${itmStrike.toFixed(1)}`, color: "var(--gradRed)" });
   }
   if (breakEven !== null && Number.isFinite(breakEven)) {
-    labItems.push({ v: breakEven, text: `損益分岐点 ${breakEven.toFixed(1)}`, color: "var(--gradPurple)" });
+    labItems.push({ v: breakEven, text: `${names.be} ${breakEven.toFixed(1)}`, color: "var(--gradPurple)" });
   }
   if (hasLimit) {
-    labItems.push({ v: limitLine, text: `${limitLabel} ${limitLine.toFixed(1)}`, color: CONE_STYLE.limit.stroke });
+    labItems.push({ v: limitLine, text: `${names.limit} ${limitLine.toFixed(1)}`, color: CONE_STYLE.limit.stroke });
   }
   if (hasStop) {
-    labItems.push({ v: stopLine, text: `${stopLabel} ${stopLine.toFixed(1)}`, color: CONE_STYLE.stop.stroke });
+    labItems.push({ v: stopLine, text: `${names.stop} ${stopLine.toFixed(1)}`, color: CONE_STYLE.stop.stroke });
   }
   const nudge = (items) => {
     const sorted = items.map((it) => ({ ...it, yy: y(it.v) + 3 })).sort((p, q) => p.yy - q.yy);
-    for (let i = 1; i < sorted.length; i++) if (sorted[i].yy - sorted[i - 1].yy < 13.5) sorted[i].yy = sorted[i - 1].yy + 13.5;
+    for (let i = 1; i < sorted.length; i++) if (sorted[i].yy - sorted[i - 1].yy < fs + 3) sorted[i].yy = sorted[i - 1].yy + fs + 3;
     return sorted;
   };
   const inPlot = (yy) => yy >= padT + 6 && yy <= h - padB - 2;
-  const rightLabels = nudge(labItems).filter((it) => inPlot(it.yy)).map((it) => `<text x="${f(xEnd + 6)}" y="${f(it.yy)}" font-size="10.5" fill="${it.color}">${it.text}</text>`).join("");
-  const bottomLabels = `<text x="${f(xNow)}" y="${h - padB + 20}" font-size="10.5" text-anchor="middle" fill="var(--muted)">${nowLabel}</text>`
-    + `<text x="${f(xEnd)}" y="${h - padB + 20}" font-size="10.5" text-anchor="middle" fill="var(--muted)">${expiryLabel}</text>`
-    + `<text x="${f(padL)}" y="${h - padB + 20}" font-size="10.5" text-anchor="start" fill="var(--muted)">直近${nPast}営業日</text>`;
+  const rightLabels = nudge(labItems).filter((it) => inPlot(it.yy)).map((it) => `<text x="${f(xEnd + 6)}" y="${f(it.yy)}" font-size="${fs}" fill="${it.color}">${it.text}</text>`).join("");
+  const bottomLabels = `<text x="${f(xNow)}" y="${h - padB + 20}" font-size="${fs}" text-anchor="middle" fill="var(--muted)">${nowLabel}</text>`
+    + `<text x="${f(xEnd)}" y="${h - padB + 20}" font-size="${fs}" text-anchor="middle" fill="var(--muted)">${expiryLabel}</text>`
+    + (narrow ? "" : `<text x="${f(padL)}" y="${h - padB + 20}" font-size="${fs}" text-anchor="start" fill="var(--muted)">直近${nPast}営業日</text>`);
+  // 狭い幅では「いま」と重なるので、直近の日数は2段目に短く出す
+  const pastLabelSvg = narrow
+    ? `<text x="2" y="${h - 22}" font-size="${fs}" fill="var(--muted)">直近${nPast}日</text>`
+    : "";
 
   // 満期のN営業日前の縦線と、その位置(いまからの経過日数＝days−N)の±1σの株価(IVがあれば、HV・IVの両方)。
   // 「満期までの期間の半分」(文字・株価は線の左側)と「2週間前＝満期の10営業日前」(右側)の2本。
   let mark = "";
   let markFoot = "";
-  const addMark = (remain, label, side, footY, dash) => {
+  const markRows = []; // 狭い幅: 縦線の位置の±1σの株価を、図の下に文章で出す
+  const addMark = (remain, label, short, side, footY, dash) => {
     if (remain === null || !(remain > 0) || !(remain < days)) return;
     const t = days - remain;
     const x = xFut(t);
@@ -320,6 +340,7 @@ export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, it
     // HVとIVの±1σの文字が近いとき(縦に12未満)は、IVの文字を、重ならない位置までずらす
     const yHvUp = y(price + price * sigmaPct * Math.sqrt(t / days));
     const yHvDn = y(price - price * sigmaPct * Math.sqrt(t / days));
+    const row = [];
     const one = (sig, col, pre, isIv) => {
       const spread = price * sig * Math.sqrt(t / days);
       const vUp = price + spread;
@@ -332,24 +353,31 @@ export function renderConeChart({ pastCloses, price, days, sigmaPct, barrier, it
         const dDn = y(vDn) - yHvDn;
         if (Math.abs(dDn) < 12) sDn = (dDn >= 0 ? 1 : -1) * (12 - Math.abs(dDn));
       }
-      return `<circle cx="${f(x)}" cy="${f(y(vUp))}" r="3.5" fill="${col}"/><circle cx="${f(x)}" cy="${f(y(vDn))}" r="3.5" fill="${col}"/>`
+      const dots = `<circle cx="${f(x)}" cy="${f(y(vUp))}" r="3.5" fill="${col}"/><circle cx="${f(x)}" cy="${f(y(vDn))}" r="3.5" fill="${col}"/>`;
+      if (narrow) {
+        row.push(`<span style="color:${col}">${pre}+1σ ${vUp.toFixed(1)}／−1σ ${vDn.toFixed(1)}</span>`);
+        return dots;
+      }
+      return dots
         + `<text x="${f(x + dx)}" y="${f(y(vUp) - 5 + sUp)}"${anchor} font-size="10.5" font-weight="700" fill="${col}">${pre}+1σ ${vUp.toFixed(1)}</text>`
         + `<text x="${f(x + dx)}" y="${f(y(vDn) + 13 + sDn)}"${anchor} font-size="10.5" font-weight="700" fill="${col}">${pre}−1σ ${vDn.toFixed(1)}</text>`;
     };
     mark += `<line x1="${f(x)}" y1="${padT}" x2="${f(x)}" y2="${h - padB}" stroke="${line}" stroke-width="1.8" stroke-dasharray="${dash}"/>`
       + one(sigmaPct, "var(--accent)", (hasIv || empCone) ? "HV " : "")
       + (hasIv ? one(ivSigmaPct, "var(--gradOrange)", "IV ", true) : "");
-    markFoot += `<text x="${f(x)}" y="${footY}" font-size="10.5" font-weight="700" text-anchor="middle" fill="${line}">${label}</text>`;
+    if (narrow) markRows.push(`<li><b>${label}</b><br>${row.join("<br>")}</li>`);
+    markFoot += `<text x="${f(x)}" y="${footY}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="${line}">${narrow ? short : label}</text>`;
   };
-  addMark(halfBefore, halfLabel, "left", h - 22, "2 3");
+  addMark(halfBefore, halfLabel, halfShort, "left", h - 22, "2 3");
   // 2週間前の線が、右端(満期)に近い(右側に書くと、右端の価格ラベルに重なる)ときは、線の左側に書く
-  addMark(markBefore, markLabel, markBefore !== null && (xEnd - xFut(days - markBefore)) < 90 ? "left" : "right", h - 6, "5 3");
+  addMark(markBefore, markLabel, markShort, markBefore !== null && (xEnd - xFut(days - markBefore)) < 90 ? "left" : "right", h - 6, "5 3");
 
   return `<svg viewBox="0 0 ${w} ${h}" class="chart cone-chart" role="img" aria-label="満期までの値動きの目安とITMの水準">`
     + `<defs><clipPath id="coneClip"><rect x="0" y="${padT}" width="${w}" height="${h - padT - padB}"/></clipPath></defs>`
     + grid + `<g clip-path="url(#coneClip)">` + zone + cone + emp + past + expiryLine + nowDot + barrierLine + itmLine + beLine + stopLineSvg + limitLineSvg + mark + `</g>`
-    + barrierText + markFoot + rightLabels + bottomLabels
-    + `</svg>`;
+    + barrierText + markFoot + pastLabelSvg + rightLabels + bottomLabels
+    + `</svg>`
+    + (markRows.length ? `<ul class="cone-mark-values">${markRows.join("")}</ul>` : "");
 }
 
 // ---- HVの過去1年の推移グラフ ----
