@@ -607,3 +607,27 @@ details.fold>summary.chart-title::after{content:"▼ 開く";margin-left:auto;fo
 details.fold[open]>summary.chart-title::after{content:"▲ 閉じる"}
 details.fold>.fold-note,details.fold>div:not(.fold-note){margin-left:12px;margin-right:12px}
 details.fold[open]{padding-bottom:10px}
+
+/* このプランの確認の図: 価格・損益はグラフ(SVG)、日付はカレンダー */
+.viz{margin:0 0 10px}
+.viz:empty{display:none}
+.viz-title{font-size:12px;color:var(--muted);margin:0 0 4px}
+.viz-svg{display:block;width:100%;max-width:560px;height:auto}
+.viz-caption{font-size:12.5px;line-height:1.7;margin:6px 0 0;max-width:640px}
+.cal{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start}
+.cal-month{width:238px;max-width:100%}
+.cal-title{font-size:12.5px;font-weight:700;margin:0 0 4px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center;font-size:12px}
+.cal-wd{color:var(--muted);font-size:11px}
+.cal-day{line-height:28px;border-radius:6px}
+.cal-day.off{color:var(--muted);opacity:.5}
+.cal-day.in-range{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.cal-gap{align-self:center;color:var(--muted)}
+.cal-day.mark-base,.cal-key i.mark-base{box-shadow:inset 0 0 0 2px var(--muted);font-weight:700}
+.cal-day.mark-review,.cal-key i.mark-review{background:var(--gradBlue);color:#fff;font-weight:700}
+.cal-day.mark-close,.cal-key i.mark-close{background:var(--gradOrange);color:#fff;font-weight:700}
+.cal-day.mark-expiry,.cal-key i.mark-expiry{background:var(--gradRed);color:#fff;font-weight:700}
+.cal-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0 0;font-size:12px}
+.cal-key{display:inline-flex;align-items:center;gap:5px}
+.cal-key i{display:inline-block;width:12px;height:12px;border-radius:3px}
+.cal-key i.off{background:var(--muted);opacity:.5}

@@ -18,39 +18,41 @@
     <div class="c2-band" id="bandRow1"></div>
     <div class="c2-band" id="bandRow2" style="padding-top:0"></div>
     <nav class="c2-nav" id="bandNav" aria-label="セクションへ移動">
-      <a href="#s1"><span class="n">1</span>最低条件</a>
-      <a href="#s2"><span class="n">2</span>注文プラン</a>
-      <a href="#s2b" hidden><span class="n">3</span>再検討</a>
-      <a href="#sb7" hidden><span class="n">4</span>リスク確認</a>
-      <a href="#s3" hidden><span class="n">5</span>過去の実績</a>
-      <a href="#s4" hidden><span class="n">5(1)</span>HV</a>
-      <a href="#s5" hidden><span class="n">5(2)</span>IV</a>
-      <a href="#s6" hidden><span class="n">6</span>まとめ</a>
-      <a href="#sb8" hidden><span class="n">7</span>注文まとめ</a>
+      <a href="#s0"><span class="n">1</span>ティッカー</a>
+      <a href="#s1"><span class="n">2</span>エントリー条件</a>
+      <a href="#s2"><span class="n">3</span>注文プラン</a>
+      <a href="#s2b" hidden><span class="n">4</span>再検討</a>
+      <a href="#sb7" hidden><span class="n">5</span>リスク確認</a>
+      <a href="#s3" hidden><span class="n">6</span>過去の実績</a>
+      <a href="#s4" hidden><span class="n">6(1)</span>HV</a>
+      <a href="#s5" hidden><span class="n">6(2)</span>IV</a>
+      <a href="#s6" hidden><span class="n">7</span>まとめ</a>
+      <a href="#sb8" hidden><span class="n">8</span>注文まとめ</a>
     </nav>
   </div>
 
   <div class="flow">
     <b>使い方の流れ</b><br>
-    １．<b>最低条件</b>（直近7営業日の値動き）を確認する<br>
-    ２．いま考えている<b>注文プラン</b>を入れる<br>
-    ３．<b>注文プランの再検討</b><br>
+    １．<b>ティッカー</b>を入力して、分析する銘柄を選ぶ<br>
+    ２．<b>エントリー条件</b>を設定する（直近7営業日の値動きで確認）<br>
+    ３．<b>注文プラン</b>を入力する<br>
+    ４．<b>注文プランの再検討</b><br>
     　集計期間の比較のITM発生率をみて、楽観視するか慎重視するか、集計期間を選ぶ<br>
-    ４．<b>リスク確認</b>により、損切ライン（手仕舞いの線）を確認する<br>
-    ５．<b>過去の実績</b>をベースに、どの予想値を参考にするか検討する<br>
+    ５．<b>リスク確認</b>により、損切ライン（手仕舞いの線）を確認する<br>
+    ６．<b>過去の実績</b>をベースに、どの予想値を参考にするか検討する<br>
     　(1)HV：今の相場の荒れ具合<br>
     　(2)IV：今後の市場の見込み<br>
-    ６．<b>まとめ</b><br>
+    ７．<b>まとめ</b><br>
     　いままで検討してきた注文設定をコーン図で確認し、実績、HV、IVを比較して、この注文で納得できるか判断する<br>
-    ７．<b>注文まとめ</b><br>
+    ８．<b>注文まとめ</b><br>
     　この注文で良いか最終判断
   </div>
 
   <div class="intro" id="introBox" hidden>
     <div class="intro-head"><b>初めての方へ（3ステップ）</b><button type="button" class="btn-outline intro-close" id="introClose">閉じる</button></div>
     <ol>
-      <li>「1 最低条件」の<b>「例（QQQ）で試す」</b>を押すと、入力例で結果まで表示されます。</li>
-      <li>「2 注文プラン」の下の<b>結論カード</b>で、4つの目安（◎○△×）を確認します。気になる項目は「→」から詳しい説明へ移動できます。</li>
+      <li>「1 ティッカー」の<b>「例（QQQ）で試す」</b>を押すと、入力例で結果まで表示されます。</li>
+      <li>「3 注文プラン」の下の<b>結論カード</b>で、4つの目安（◎○△×）を確認します。気になる項目は「→」から詳しい説明へ移動できます。</li>
       <li>銘柄・満期日・権利行使価格・支払いプレミアムを、ご自身の注文に変えて、同じように確認します（<b>必須</b>の印の欄から入れてください）。</li>
     </ol>
   </div>
@@ -74,8 +76,8 @@
     <p class="sub">画面の項目名で、点線の下線が付いているものは、クリックすると説明が出ます。</p>
   </details>
 
-  <details class="sec" id="s1" open>
-    <summary><span class="t"><span class="n">1</span>最低条件：直近7営業日の値動き</span><span class="d">エントリーの前提です。満たさないときは「最低条件：満たしていません」と表示します（下の画面は、そのまま見られます）。ティッカーも、ここで入力します</span></summary>
+  <details class="sec" id="s0" open>
+    <summary><span class="t"><span class="n">1</span>ティッカーを入力してください</span><span class="d">分析する銘柄を選びます。入力して「分析する」を押すと、下の区分に結果が出ます</span></summary>
     <div class="body">
       <div class="card in-sec">
         <div class="form-row">
@@ -90,10 +92,15 @@
     <div id="latestPrice" class="latest-price" hidden></div>
     <div id="status"></div>
       </div>
+    </div>
+  </details>
 
-  <div id="conditionCard" class="card in-sec" hidden>
+  <details class="sec" id="s1" open>
+    <summary><span class="t"><span class="n">2</span>エントリー条件を設定してください</span><span class="d">エントリーの前提にする値動きを決めます。直近7営業日の値動きで確認し、満たさないときは「最低条件：満たしていません」と表示します（下の画面は、そのまま見られます）</span></summary>
+    <div class="body">
+  <div id="conditionCard" class="card in-sec">
     <h2 style="margin:0 0 10px;font-size:16px">エントリー条件（最低条件）と、直近7営業日の値動き</h2>
-    <p class="sub" style="margin:0 0 10px">いまが、エントリーの前提になる値動きかを、直近の値動きで確認します。一番上の「本日」の行が、本日が何%変動したか（過去N営業日比較）です。この条件で絞り込んだ過去の結果は、「5 過去の実績」に出します。</p>
+    <p class="sub" style="margin:0 0 10px">いまが、エントリーの前提になる値動きかを、直近の値動きで確認します。一番上の「本日」の行が、本日が何%変動したか（過去N営業日比較）です。この条件で絞り込んだ過去の結果は、「6 過去の実績」に出します。</p>
     <div class="form-row">
       <div class="field">
         <label for="conditionModeSelect" data-target="conditionExplain"
@@ -138,9 +145,11 @@
     </div>
     <p class="sub" id="conditionModeNote" style="margin:-6px 0 10px"></p>
     <div class="gate" id="condGate" hidden></div>
+    <div id="condMatrixBlock" hidden>
     <div class="chart-title" style="margin-top:14px">直近7営業日の詳細マトリクス（各日の終値と、1〜7営業日前との比較。「本日」の行＝過去N営業日比較）</div>
     <div class="volatility-wrap"><table class="volatility-table cond-matrix" id="condMatrix"></table></div>
     <p class="sub" id="condMatrixNote" style="margin:8px 0 0"></p>
+    </div>
   </div>
 
 
@@ -157,10 +166,10 @@
   </details>
 
   <details class="sec" id="s2" open>
-    <summary><span class="t"><span class="n">2</span>注文プラン</span><span class="d">「こう注文したい」という内容を、ここに入れます。入力欄は、1のティッカーと、ここだけです。分析は、このプランについて行います</span></summary>
+    <summary><span class="t"><span class="n">3</span>注文プランの入力</span><span class="d">「こう注文したい」という内容を、ここに入れます。入力欄は、1のティッカーと、ここだけです。分析は、このプランについて行います</span></summary>
     <div class="body">
       <div class="card in-sec" id="planInputsCard">
-        <p class="sub" style="margin:0 0 10px">注文の条件を、ここにまとめます（「ブルコールへ切替」などのボタンで、スプレッド注文と単体注文を切り替えられます）。ティッカーは、一番上の「1 最低条件」で入力して、「分析する」を押してください。</p>
+        <p class="sub" style="margin:0 0 10px">注文の条件を、ここにまとめます（「ブルコールへ切替」などのボタンで、スプレッド注文と単体注文を切り替えられます）。ティッカーは、一番上の「1 ティッカー」で入力して、「分析する」を押してください。</p>
         <div class="form-row">
         <div data-req="must" class="field">
           <label for="typeSelect">取引タイプ</label>
@@ -239,8 +248,8 @@
       <div data-req="opt" class="field" data-only="buy">
         <label for="rrIvSellInput" data-target="orderExplain"
           data-note="買うオプションのIV（年率%）です。任意です。証券会社のオプションチェーンで、その権利行使価格の行に出ているIVを入力してください。
-「5(2) IV」の表示（IV・IV÷HV・1σ・コーン図のIVの帯）に使います。
-「4 リスク確認」と時間の経過の表は、支払いプレミアム額が入力されているときは、実際に払った金額を基準にするため、入力したIVではなく、支払いプレミアム額から逆算したIVで計算します（プレミアム未入力のときだけ、入力したIVを使います）。
+「6(2) IV」の表示（IV・IV÷HV・1σ・コーン図のIVの帯）に使います。
+「5 リスク確認」と時間の経過の表は、支払いプレミアム額が入力されているときは、実際に払った金額を基準にするため、入力したIVではなく、支払いプレミアム額から逆算したIVで計算します（プレミアム未入力のときだけ、入力したIVを使います）。
 空欄の場合は、入力した支払いプレミアム額に合うIVをツールが逆算して使います（支払いプレミアム額も空欄なら、リスク確認では、直近20営業日のHV×1.15を仮定します）。">IV（任意）(%)</label>
         <input id="rrIvSellInput" type="number" step="0.1" min="0" placeholder="例: 38（空欄=自動）">
       </div>
@@ -371,26 +380,27 @@ IVとプレミアムの両方を入力しているときは、金利は使いま
 
         <div data-only="sell">
       <h3 style="margin:14px 0 8px;font-size:14px">決済の目安（利確・ロスカット）</h3>
+      <div id="exitChart" class="viz"></div>
       <div class="summary" id="orderExitSummary"></div>
-      <p class="sub" id="orderExitNote" style="margin:8px 0 0"></p>
 
 
       <h3 style="margin:18px 0 8px;font-size:14px">満期日と、決済の目安日</h3>
+      <div id="expiryCalendar" class="viz"></div>
       <div class="summary" id="expirySummary"></div>
-      <p class="sub" id="expiryNote" style="margin:8px 0 0"></p>
 
         </div>
     <h3 style="margin:14px 0 8px;font-size:14px">損益分岐点（満期時の株価）</h3>
+    <div id="payoffChart" class="viz"></div>
     <div class="summary" id="rrBreakEvenSummary"></div>
       </div>
     </div>
   </details>
 
   <details class="sec" id="s2b" open hidden>
-    <summary><span class="t"><span class="n">3</span>注文プランの再検討</span><span class="d">集計期間を見直します。ここで決めた集計期間で、以降の「過去の実績」などを見ます</span></summary>
+    <summary><span class="t"><span class="n">4</span>注文プランの再検討</span><span class="d">集計期間を見直します。ここで決めた集計期間で、以降の「過去の実績」などを見ます</span></summary>
     <div class="body">
   <div id="periodCompareCard" class="card in-sec" hidden>
-    <h3 style="margin:0 0 8px;font-size:14px">集計期間を変えると、ITM発生率はどう変わるか（慎重な見方の基準）</h3>
+    <h3 style="margin:0 0 8px;font-size:14px">(1)集計期間の再検討</h3>
     <p class="basis basis-act"><i></i><b>根拠：過去の実績</b>　いまの注文プラン（権利行使価格・満期・判定の基準）のまま、集計期間だけを変えた結果です。</p>
     <p class="period-min-note" id="periodMinNote"></p>
     <div class="volatility-wrap"><table class="volatility-table bs-table">
@@ -439,7 +449,7 @@ IVとプレミアムの両方を入力しているときは、金利は使いま
   </details>
 
   <details class="sec" id="sb7" data-only="buy" open hidden>
-    <summary><span class="t"><span class="n">4</span>リスク確認：ここまで下がったら手仕舞う（固定の線）</span><span class="d">買った時点で決めて動かさない線。線に届いたときの損失と、資金の2%に収まる数量を、ATR倍率ごとに並べます</span></summary>
+    <summary><span class="t"><span class="n">5</span>リスク確認：ここまで下がったら手仕舞う（固定の線）</span><span class="d">買った時点で決めて動かさない線。線に届いたときの損失と、資金の2%に収まる数量を、ATR倍率ごとに並べます</span></summary>
     <div class="body">
       <div id="buyRiskCard" class="card in-sec" hidden>
         <p class="basis basis-none"><i></i><b>根拠：ATR（直近の値幅）とBlack-Scholesの理論価格</b>　Pineの「ATR×倍率」の考え方を、<b>買った時点で決める固定の線</b>としてだけ使います。トレンドの判定や、日々の切り上げは使いません。</p>
@@ -462,7 +472,7 @@ IVとプレミアムの両方を入力しているときは、金利は使いま
   </details>
 
   <details class="sec" id="s3" open hidden>
-    <summary><span class="t"><span class="n">5</span>過去の実績：この条件で、過去に実際どうだったか</span><span class="d">根拠＝過去の実績。ここがすべての土台です（ITM発生率・総合判定・ヒートマップ。他の権利行使価格の実績を見て「採用」もここで）</span></summary>
+    <summary><span class="t"><span class="n">6</span>過去の実績：この条件で、過去に実際どうだったか</span><span class="d">根拠＝過去の実績。ここがすべての土台です（ITM発生率・総合判定・ヒートマップ。他の権利行使価格の実績を見て「採用」もここで）</span></summary>
     <div class="body">
   <div id="result" class="card in-sec" hidden>
     <div class="result-head">
@@ -473,7 +483,7 @@ IVとプレミアムの両方を入力しているときは、金利は使いま
     </div>
     <div id="todayCard" class="sub" style="margin:4px 0 8px" hidden>集計期間：<span id="todayRange"></span>（<b id="todayDate">―</b>営業日）　終値：<b id="todayClose">―</b>（<span id="todayCloseDate"></span>）</div>
     <p class="basis basis-act"><i></i><b>根拠：過去の実績</b>　集計期間のデータを使い、「同じ条件でエントリーしていたら、実際にどうなったか」を数えたものです。将来の予測ではありません。</p>
-    <p class="sub" style="margin:0 0 10px"><b>判定基準：</b>権利行使価格（各エントリー日の終値 × 比率）。「2 注文プラン」の「判定する深さ」を入力した場合は、権利行使価格から◯ドル以上深いITMになったかを判定します（空欄＝一度でもITM）。</p>
+    <p class="sub" style="margin:0 0 10px"><b>判定基準：</b>権利行使価格（各エントリー日の終値 × 比率）。「3 注文プラン」の「判定する深さ」を入力した場合は、権利行使価格から◯ドル以上深いITMになったかを判定します（空欄＝一度でもITM）。</p>
     <div class="summary">
       <div class="stat" data-target="resultExplain" data-note="集計期間の営業日日数から、判定期間の分を差し引いた日数です。
 この日数分が、実際に計算できる「取引開始日」の件数になります。">
@@ -595,14 +605,14 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
   </details>
 
   <details class="sec" id="s4" open hidden>
-    <summary><span class="t"><span class="n">5(1)</span>HV：過去の値動きの大きさ（実績の背景）</span><span class="d">根拠＝HV。いまは、実績を調べた期間より荒れているか。権利行使価格は、満期までの値動きの何σ先か</span></summary>
+    <summary><span class="t"><span class="n">6(1)</span>HV：過去の値動きの大きさ（実績の背景）</span><span class="d">根拠＝HV。いまは、実績を調べた期間より荒れているか。権利行使価格は、満期までの値動きの何σ先か</span></summary>
     <div class="body">
   <div id="hvCard" class="card in-sec" hidden>
     <h2 class="card-title-toggle" style="margin:0 0 10px;font-size:16px" data-note="HV（歴史的ボラティリティ）は、過去の日々の値動き（終値の騰落率）のばらつきを、1年あたりの%に換算した値です。大きいほど、株価が大きく動いていたことを表します。
 このツールは終値だけから計算します。オプション価格に織り込まれた将来の変動の大きさ（IV）とは別のもので、IVはここでは取得できません。
 取得済みの全データ（最大1,300営業日＝約5年）のうち、基準日（最新の終値の日）までを使います。">HV（歴史的ボラティリティ）</h2>
     <p class="basis basis-hv"><i></i><b>根拠：HV</b>　過去の実績の「ふだんの荒れ具合」と比べて、いまがどうかを見ます。HVから計算した理論値で、実際に起きたことそのものではありません。</p>
-    <p class="sub" style="margin:0 0 10px">過去の値動きの大きさを、年率換算の%で表します。まず、<b>満期と同じ長さのHV</b>（「6 まとめ」のグラフと「1σの値動き」の計算に使う値）を表示します。カードをクリックすると、過去1年のHVの推移グラフが出ます。</p>
+    <p class="sub" style="margin:0 0 10px">過去の値動きの大きさを、年率換算の%で表します。まず、<b>満期と同じ長さのHV</b>（「7 まとめ」のグラフと「1σの値動き」の計算に使う値）を表示します。カードをクリックすると、過去1年のHVの推移グラフが出ます。</p>
     <div class="chart-title" id="hvMatchTitle" style="margin-top:4px">満期と同じ長さのHV（年率）</div>
     <div class="summary" id="hvMatchSummary"></div>
     <div class="summary" id="hvTheorySummary"></div>
@@ -612,7 +622,7 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
   </details>
 
   <details class="sec" id="s5" open hidden>
-    <summary><span class="t"><span class="n">5(2)</span>IV：市場のこれからの見込み</span><span class="d">根拠＝IV。市場は、過去（HV）より大きな動きを見込んでいるか。支払うプレミアムは、割高か割安か</span></summary>
+    <summary><span class="t"><span class="n">6(2)</span>IV：市場のこれからの見込み</span><span class="d">根拠＝IV。市場は、過去（HV）より大きな動きを見込んでいるか。支払うプレミアムは、割高か割安か</span></summary>
     <div class="body">
       <div class="card in-sec" id="compareCard">
         <p class="basis basis-iv"><i></i><b>根拠：IV</b>　オプション価格に織り込まれた、市場のこれからの見込みです。実際に起きたこと（実績）ではなく、将来への見方です。</p>
@@ -624,11 +634,11 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
   </details>
 
   <details class="sec" id="s6" open hidden>
-    <summary><span class="t"><span class="n">6</span>まとめ：見方を並べて、納得できるか確認する</span><span class="d">最低条件・実績・HV・IVを1枚に並べ、ITM確率の3点比較で、見方がそろっているかを見ます</span></summary>
+    <summary><span class="t"><span class="n">7</span>まとめ：見方を並べて、納得できるか確認する</span><span class="d">最低条件・実績・HV・IVを1枚に並べ、ITM確率の3点比較で、見方がそろっているかを見ます</span></summary>
     <div class="body">
       <div class="card in-sec" id="conclusionCard">
         <h3 style="margin:0 0 8px;font-size:14px">ここまでの見方を、1枚にまとめる</h3>
-        <p class="sub" style="margin:0 0 8px">1〜5で見たことを、順に並べました。上から「前提の値動き」→「過去の実績（土台）」→「HV（いまの荒れ具合）」→「IV（これからの見込み）」→「固定の手仕舞い線」の順です。</p>
+        <p class="sub" style="margin:0 0 8px">2〜6で見たことを、順に並べました。上から「前提の値動き」→「過去の実績（土台）」→「HV（いまの荒れ具合）」→「IV（これからの見込み）」→「固定の手仕舞い線」の順です。</p>
         <div class="volatility-wrap"><table class="volatility-table concl-table"><thead><tr><th>順</th><th>根拠</th><th>結果</th><th>読み方</th></tr></thead><tbody id="conclBody"></tbody></table></div>
         <h3 style="margin:16px 0 8px;font-size:14px" id="ivConeTitle">満期までの値動きの目安と、権利行使価格の位置（3つの見方を重ねる）</h3>
         <div class="cone-zoom">
@@ -657,7 +667,7 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
   </details>
 
   <details class="sec" id="sb8" data-only="buy" open hidden>
-    <summary><span class="t"><span class="n">7</span>注文まとめ</span><span class="d">最終的な注文（買いの指値・枚数・手仕舞いの線・損失）。ここまでの入力と選択が、すべて反映されます</span></summary>
+    <summary><span class="t"><span class="n">8</span>注文まとめ</span><span class="d">最終的な注文（買いの指値・枚数・手仕舞いの線・損失）。ここまでの入力と選択が、すべて反映されます</span></summary>
     <div class="body">
       <div id="buyPlanCard" class="card in-sec" hidden>
         <h2 style="margin:0 0 6px;font-size:16px">注文まとめ（買い注文・手仕舞いの線・損失）</h2>
@@ -669,7 +679,7 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
   </details>
 
   <details class="sec" id="s7" data-only="sell" open hidden>
-    <summary><span class="t"><span class="n">7</span>リスク確認と、損切りの目安</span><span class="d">採用したプランについて、ストレステストと、IV×時間の表をタブで切り替えて見ます。損切りは、資金の2%まで</span></summary>
+    <summary><span class="t"><span class="n">8</span>リスク確認と、損切りの目安</span><span class="d">採用したプランについて、ストレステストと、IV×時間の表をタブで切り替えて見ます。損切りは、資金の2%まで</span></summary>
     <div class="body">
       <div class="card in-sec" id="riskCard">
         <div class="risk-tabs" role="tablist">

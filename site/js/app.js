@@ -15,6 +15,7 @@ import { renderEntryHeatmap, ENTRY_HEATMAP_BANDS, renderDepthHeatmap, DEPTH_HEAT
 import { initThemeBar } from "./theme.js";
 import { isPriceDataStale } from "./marketTime.js";
 import { stressTest, ivTimeTable, solveFlatIv, resolveIvs, positionValue, judgeIvHv, bsPrice, TRADING_DAYS_PER_YEAR } from "./optionModel.js";
+import { renderExpiryCalendar, renderExitPriceChart, renderPayoffChart } from "./planVisuals.js";
 import { WEEKDAY_JA, weekday, parseYmd, isTradingDay, previousTradingDay, shiftTradingDays, tradingDaysBetween, expiryKind, EXPIRY_KIND_LABEL, EXPIRY_KIND_NOTE } from "./usMarket.js";
 import { addTickerToHistory, setupTickerHistoryDropdown, loadTickerHistory, mergeTickerHistory } from "./tickerHistory.js";
 
@@ -39,7 +40,7 @@ const PAGE = document.body.dataset.page === "buy" ? "buy" : "sell";
 const PAGE_TYPES = PAGE === "buy" ? ["call_buy", "put_buy"] : ["put_sell", "call_sell"];
 const OTHER_PAGE = PAGE === "buy" ? "index.html" : "buy.html";
 // 画面の節の名前(番号つき)。売り・買いとも同じ番号。「使い方の流れ」の番号と同じ(5の中に、(1)HV・(2)IV)
-const SEC = { recheck: "3 注文プランの再検討", risk: "4 リスク確認", past: "5 過去の実績", hv: "5(1) HV", iv: "5(2) IV", summary: "6 まとめ", plan: "7 注文まとめ" };
+const SEC = { recheck: "4 注文プランの再検討", risk: "5 リスク確認", past: "6 過去の実績", hv: "6(1) HV", iv: "6(2) IV", summary: "7 まとめ", plan: "8 注文まとめ" };
 const isPageType = (k) => PAGE_TYPES.includes(k);
 const SELL_STORAGE_KEY = "itm-tool-state-v1";
 const BUY_STORAGE_KEY = "itm-tool-state-buy-v1";
@@ -318,7 +319,8 @@ const els = {
   recoveryUnrec: document.getElementById("recoveryUnrec"),
   recoveryUnrecSub: document.getElementById("recoveryUnrecSub"),
   orderExitSummary: document.getElementById("orderExitSummary"),
-  orderExitNote: document.getElementById("orderExitNote"),
+  exitChart: document.getElementById("exitChart"),
+  payoffChart: document.getElementById("payoffChart"),
   expirySummary: document.getElementById("expirySummary"),
   hvCard: document.getElementById("hvCard"),
   hvMatchTitle: document.getElementById("hvMatchTitle"),
@@ -332,7 +334,7 @@ const els = {
   introBox: document.getElementById("introBox"),
   introClose: document.getElementById("introClose"),
   hvTheoryNote: document.getElementById("hvTheoryNote"),
-  expiryNote: document.getElementById("expiryNote"),
+  expiryCalendar: document.getElementById("expiryCalendar"),
   latestPrice: document.getElementById("latestPrice"),
   condResultCard: document.getElementById("condResultCard"),
   volDetails: document.getElementById("volDetails"),
@@ -389,7 +391,7 @@ const els = {
   dayProbLegend: document.getElementById("dayProbLegend"),
   entryHeatmapLegend: document.getElementById("entryHeatmapLegend"),
 
-  conditionCard: document.getElementById("conditionCard"),
+  condMatrixBlock: document.getElementById("condMatrixBlock"),
   conditionModeSelect: document.getElementById("conditionModeSelect"),
   conditionModeNote: document.getElementById("conditionModeNote"),
   momentumLookbackSelect: document.getElementById("momentumLookbackSelect"),
@@ -607,7 +609,8 @@ function switchTab(id) {
     els.result.hidden = true;
     els.ratioCard.hidden = true;
     els.orderCard.hidden = true;
-    els.conditionCard.hidden = true;
+    els.condMatrixBlock.hidden = true;
+    document.getElementById("condGate").hidden = true;
     els.planCard.hidden = true;
     hideBuyCards();
     renderConclusion(null);
@@ -813,7 +816,8 @@ async function onAnalyze() {
   els.result.hidden = true;
   els.ratioCard.hidden = true;
   els.orderCard.hidden = true;
-  els.conditionCard.hidden = true;
+  els.condMatrixBlock.hidden = true;
+    document.getElementById("condGate").hidden = true;
   els.planCard.hidden = true;
   hideBuyCards();
   renderConclusion(null);
@@ -1157,7 +1161,7 @@ function renderHvCard(t) {
       note: `ITMとみなす水準（${depthText}）が、現在値から何%離れているか、またそれがHVから見て何σ分の距離かを表します。\nσの値が大きいほど、HVから見てITMになりにくい水準です。「OTM側」は現在値よりITMの反対側、「ITM側」はすでにITMの側にあることを表します。\n水準は、現在値×権利行使価格の比率（上の入力欄の比率）から求めています。`,
     },
   ];
-  // グラフ(コーン図)の材料。売り系は「5(2) IV」の節に、買い系は「5(1) HV」の節に描く(売り系は、IVがあれば、IV基準の帯も重ねる)
+  // グラフ(コーン図)の材料。売り系は「6(2) IV」の節に、買い系は「6(1) HV」の節に描く(売り系は、IVがあれば、IV基準の帯も重ねる)
   const asOfDate = viewDates[viewDates.length - 1];
   const expiryDate = shiftTradingDays(asOfDate, -days);
   coneBase = { pastCloses: closes.slice(-61), price, days, theory, type, dist, asOfDate, expiryDate };
@@ -1178,7 +1182,7 @@ function renderHvCard(t) {
   setupStatExplain();
 }
 
-// コーン図(満期までの値動きの目安と、権利行使価格の位置)。「6 まとめ」に描く。
+// コーン図(満期までの値動きの目安と、権利行使価格の位置)。「7 まとめ」に描く。
 // 3つの見方を重ねる: ①HV基準の±1σ・±2σ(青) ②IV基準の±1σ(オレンジの点線の枠。売り系でIVが分かれば) ③過去の実績の約68%の範囲(灰色の帯)と最小・最大(点線)。
 // 材料(coneBase)は、renderHvCardが置く。IVは、renderIvHvが分かったときに渡す。
 let coneBase = null;
@@ -1556,7 +1560,7 @@ function renderConditionCard(t) {
   els.todayMatchBadge.className = "badge " + (todayMatches === null ? "b-neutral" : todayMatches ? "b-match" : "b-nomatch");
 
   renderConditionMatrix(t, closes, type, thresholdFrac);
-  els.conditionCard.hidden = false;
+  els.condMatrixBlock.hidden = false;
 }
 
 // 「エントリー条件で絞り込み」の、直近7営業日の詳細マトリクス。
@@ -1903,7 +1907,7 @@ function renderOrderExit(t, asOfDate) {
       name: "ロスカットの目安となる逆指値",
       value: hasPremium ? rangeText(stopLo, stopHi, money) : "―",
       sub: stopSub,
-      note: "ロスカット（損切り）を逆指値の注文で出すときの価格の目安です。講座の基準は、受取プレミアムの1.9〜2倍、もしくは、トータル投資資金の2%までです（どちらか低いほう）。\n資金の2%の上限は、トータル資金額と発注枚数を入力しているときに反映されます（損失が資金の2%になる買い戻し価格＝受取プレミアム＋資金の2%÷（100株×枚数））。\n現在値がこの価格を超えたときに、買い戻しの注文が出ます。\n逆指値は、発動した後に指定価格より不利な価格で約定することがあります。\nロスカットを入れるかどうか、倍率を何倍にするかは、ご自身のリスク許容度で決めてください。",
+      note: "ロスカット（損切り）を逆指値の注文で出すときの価格の目安です。講座の基準は、受取プレミアムの1.9〜2倍、もしくは、トータル投資資金の2%までです（どちらか低いほう）。\n資金の2%の上限は、トータル資金額と発注枚数を入力しているときに反映されます（損失が資金の2%になる買い戻し価格＝受取プレミアム＋資金の2%÷（100株×枚数））。\n現在値がこの価格を超えたときに、買い戻しの注文が出ます。\n逆指値は、発動した後に指定価格より不利な価格で約定することがあります。\nロスカットを入れるかどうか、倍率を何倍にするかは、ご自身のリスク許容度で決めてください。\nサクソバンクでは、利確注文とロスカット注文を同時に出せないため、利確注文を基本にして、ロスカットは株価や証拠金使用率を見ながらご自身で判断します。",
     },
     {
       name: "ロスカット時の損失額",
@@ -1912,8 +1916,10 @@ function renderOrderExit(t, asOfDate) {
       note: "逆指値の価格で決済できた場合の損失額（1株あたり）です。逆指値の価格−受取プレミアム。\n2倍で決済すると、受け取ったプレミアムと同じ額の損失になります。\n実際の約定価格がずれた場合は、この額と異なります。手数料は含みません。",
     },
   ];
+  els.exitChart.innerHTML = hasPremium && premium > 0
+    ? renderExitPriceChart({ premium, target: premium * (1 - ratio / 100), stopLo, stopHi })
+    : "";
   els.orderExitSummary.innerHTML = items.map((it) => statCardHtml({ ...it, attrs: 'data-target="orderExplain"' })).join("");
-  els.orderExitNote.textContent = "講座の基準: 利確は受取りの8割（2割を支払って買い戻し）が基本です。サクソバンクでは利確注文とロスカット注文を同時に出せないため、利確注文を基本にして、ロスカットは株価や証拠金使用率を見ながらご自身で判断します。";
 
   // 満期日と、決済の目安日(基準日 = 最新の終値の日。満期日は入力欄の満期日)
   const days = t.windowDays;
@@ -1922,10 +1928,11 @@ function renderOrderExit(t, asOfDate) {
   const fmtDate = (d) => `${d}（${WEEKDAY_JA[weekday(d)]}）`;
   const reviewDate = days > 10 ? shiftTradingDays(expiry, 10) : null;
   const closeDate = shiftTradingDays(expiry, 3);
+  els.expiryCalendar.innerHTML = renderExpiryCalendar({ asOf: asOfDate, review: reviewDate, close: closeDate, expiry });
   const dateItems = [
     {
       name: "満期日", value: fmtDate(expiry), sub: `残り${days}営業日（${cal}暦日）・${EXPIRY_KIND_LABEL[expiryKind(expiry)]}`,
-      note: "上の「満期日（判定期間）」で入力した満期日です。基準日（最新の終値の日）から、この営業日数後になります。\n実際にその満期日があるかは、銘柄ごとに異なります。証券会社のオプションチェーンで確認してください。",
+      note: `上の「満期日（判定期間）」で入力した満期日です。基準日（最新の終値の日）から、この営業日数後になります。\n${EXPIRY_KIND_NOTE[expiryKind(expiry)]}\n実際にその満期日があるかは、銘柄ごとに異なります。証券会社のオプションチェーンで確認してください。\n休場日は、毎年決まっている祝日のみ反映しています（臨時の休場は反映されません）。`,
     },
     {
       name: "2週間前の判断日", value: reviewDate === null ? "―" : fmtDate(reviewDate),
@@ -1938,9 +1945,6 @@ function renderOrderExit(t, asOfDate) {
     },
   ];
   els.expirySummary.innerHTML = dateItems.map((it) => statCardHtml({ ...it, attrs: 'data-target="orderExplain"' })).join("");
-  els.expiryNote.textContent =
-    `${EXPIRY_KIND_NOTE[expiryKind(expiry)]}実際にあるかは、証券会社のオプションチェーンで確認してください。`
-    + " 休場日は、毎年決まっている祝日のみ反映しています（臨時の休場は反映されません）。";
 }
 
 // 「ITMになる確率の3点比較(IV換算・HV換算・過去の実績)」のHTMLを作る(売り系のIVとHVの比較セクション用)。
@@ -2278,18 +2282,18 @@ function renderIvHv(t, price, itmWhen) {
     },
     {
       name: "IV÷HV", value: `${ratio.toFixed(2)}倍`,
-      sub: `HV ${pct(hv)}（「5(1) HV」と同じ値）で割った倍率。${judge.phrase}／${meaningShort}`,
+      sub: `HV ${pct(hv)}（「6(1) HV」と同じ値）で割った倍率。${judge.phrase}／${meaningShort}`,
       note: `IVがHVの何倍かを見て、市場のこれからの見込み（IV）が、過去の実際の値動き（HV）より高めか低めかを判断する目安です。IVが高いほど、オプションの価格（プレミアム）も高くなります。\n1.2倍以上＝高め（受け取るプレミアムは多め。ただし、市場は大きな動きを見込んでいるので、リスクも高め）／0.8倍以下＝低め（受け取るプレミアムは少なめ。ただし、市場は穏やかな動きを見込んでいる）／その間＝同程度。この基準は、このツールの簡易的なものです。
 「受け取る額が多い」ことと「取引が得になる」ことは別です。実際の値動きが、IVの見込みより小さく収まれば、売りは得になります。\n一般に、IVはHVより少し高めになりやすいため、「同程度」の幅を広めに取っています。`,
     },
   ];
-  // 1σの値動き(IV基準)。「5(1) HV」の同名のカードと同じ計算で、HVの代わりにIVを使う。
+  // 1σの値動き(IV基準)。「6(1) HV」の同名のカードと同じ計算で、HVの代わりにIVを使う。
   if (thIv) {
     items.push({
       name: "1σの値動き", value: `±${thIv.sigmaAmount.toFixed(2)}ドル`, suffix: "（IV基準）",
       sub: `満期まで。±${pct(thIv.sigmaPct)}（IV ${pct(iv)}×√(${days}/252)）`,
       note: `市場の見込み（IV）から見た、満期までの1σ（標準偏差）の値動きです。株価の変動が正規分布に近いと仮定すると、満期時の株価が現在値±この幅に収まる確率は約68%です。
-1σ＝現在値×IV×√(営業日数÷252)。「5(1) HV」の1σの値動き（HV基準）と同じ計算で、HVの代わりにIVを使っています。IVのほうが大きければ、1σも広くなります。
+1σ＝現在値×IV×√(営業日数÷252)。「6(1) HV」の1σの値動き（HV基準）と同じ計算で、HVの代わりにIVを使っています。IVのほうが大きければ、1σも広くなります。
 IVは、売り建て側の1つの値を全体に当てはめた目安です。将来を保証するものではありません。`,
     });
   }
@@ -2888,6 +2892,14 @@ function renderBreakEvenPrice(t, closes, todayStrike) {
     // 損益分岐点の説明を、スプレッド用に
     items[3].note = `満期時にこの株価であれば、損益がちょうどゼロになる価格です（買い側の権利行使価格${isPut ? "−" : "＋"}支払った正味のプレミアム）。\n${isPut ? "ベアプットは、満期時の株価がこの価格を下回ると利益になります（売り側の権利行使価格まで）。" : "ブルコールは、満期時の株価がこの価格を上回ると利益になります（売り側の権利行使価格まで）。"}\nプレミアムは、差し引き後の正味の額（買い側の支払い − 売り側の受取）を、1株あたりで入力してください。手数料は含みません。`;
   }
+  // 満期時の損益グラフ
+  const isSpread = t.rrVariant === "spread";
+  const width = isSpread && t.rrSpreadWidth > 0 ? t.rrSpreadWidth : null;
+  els.payoffChart.innerHTML = !(premium > 0)
+    ? `<p class="sub">${premiumName}を入力すると、満期時の損益グラフを表示します。</p>`
+    : isSpread && width === null
+      ? '<p class="sub">スプレッドの権利行使価格（または差額）を入力すると、満期時の損益グラフを表示します。</p>'
+      : renderPayoffChart({ price: latest, strike: todayStrike, strikeFar: width === null ? null : todayStrike + (isPut ? -width : width), premium, itmWhen: type.itmWhen, group });
   els.rrBreakEvenSummary.innerHTML = items.map((it) => statCardHtml({ ...it, attrs: `data-target="${T}"` })).join("");
 }
 
@@ -2979,7 +2991,7 @@ function syncSections() {
     const a = els.bandNav.querySelector(`a[href="#${id}"]`);
     if (a) a.hidden = !on;
   };
-  els.condResultCard.hidden = els.conditionCard.hidden;
+  els.condResultCard.hidden = els.condMatrixBlock.hidden;
   els.volDetails.hidden = els.volatilityCard.hidden;
   if (PAGE === "buy") {
     set("s5", shown(els.orderCard));
@@ -3038,7 +3050,7 @@ function renderTopBand(t) {
   els.bandRow2.innerHTML = parts.join("");
 }
 
-// 「6 まとめ」の表。1〜5で見たことを、思考の順(前提の値動き → 過去の実績 → HV → IV)に1行ずつ並べる。
+// 「7 まとめ」の表。1〜5で見たことを、思考の順(前提の値動き → 過去の実績 → HV → IV)に1行ずつ並べる。
 // 数字は、各カードが計算したものをそのまま使う(ここでは再計算しない)。確率の比較(IV換算・HV換算・実績)は、同じ節の「3点比較」に任せる。
 function renderConclusion(t) {
   const body = els.conclBody;
@@ -3236,7 +3248,7 @@ function renderPeriodCompare(t) {
   }
   card.hidden = false;
   if (els.periodBasisNote) {
-    els.periodBasisNote.textContent = `※「${SEC.past}」以下の、過去の実績（全エントリー日・「1 最低条件」に当てはまった日だけに絞った実績・コーン図の灰色の帯）は、ここで選んだ集計期間（いまは${(PERIOD_OPTIONS.find((p) => p.days === t.periodDays) || { label: t.periodDays + '営業日' }).label}）を元に算出します。HVは、集計期間とは別に、取得済みのデータから計算します。`;
+    els.periodBasisNote.textContent = `※「${SEC.past}」以下の、過去の実績（全エントリー日・「2 エントリー条件」に当てはまった日だけに絞った実績・コーン図の灰色の帯）は、ここで選んだ集計期間（いまは${(PERIOD_OPTIONS.find((p) => p.days === t.periodDays) || { label: t.periodDays + '営業日' }).label}）を元に算出します。HVは、集計期間とは別に、取得済みのデータから計算します。`;
     els.periodBasisNote.hidden = false;
   }
 }
@@ -3283,7 +3295,7 @@ function renderPremiumJudge(t, price, strike, hv) {
   el.className = "field-hint";
 }
 
-// 買いページの「5(2) IV」: IVの水準・IV÷HV・IV基準の1σ・理論プレミアム価格(HV計算)を、買い手向けの読み方で出す。
+// 買いページの「6(2) IV」: IVの水準・IV÷HV・IV基準の1σ・理論プレミアム価格(HV計算)を、買い手向けの読み方で出す。
 // IVは、入力(任意)があればその値、なければ支払いプレミアム額から逆算した値。どちらもなければ表示しない(コーン図のIVの帯も出ない)。
 function renderBuyIv(t, price, strike) {
   if (!els.ivHvSummary) return;
@@ -3530,8 +3542,8 @@ function renderBuyRisk(t, price, strike, asOfDate) {
   const riskNote = showRisk && tbl.riskRow.alreadyOver ? "" : showRisk
     ? `<br>・一番上の「資金2%の損切り」は、${tbl.riskRow.contracts}枚${t.planQty ? "" : "（枚数が未入力のため1枚）"}で、損失が資金の2%になる株価の位置です（ATR×${tbl.riskRow.mult.toFixed(2)}倍にあたります）。この線より先まで待つと、資金の2%を超えます。`
     : "";
-  const warn = premium === null && ivIn === null ? "支払いプレミアム額（またはIV）が未入力のため、IVは仮定の値です。「2 注文プラン」に支払いプレミアム額を入れると、実際の価格に近づきます。 " : "";
-  const capNote = capital > 0 ? `資金（${money(capital)}ドル）の2%＝${money(capital * 0.02)}ドルが、1回の手仕舞いで許せる損失の上限です。` : "「2 注文プラン」にトータル資金額を入れると、資金の2%に収まる枚数を出します。";
+  const warn = premium === null && ivIn === null ? "支払いプレミアム額（またはIV）が未入力のため、IVは仮定の値です。「3 注文プラン」に支払いプレミアム額を入れると、実際の価格に近づきます。 " : "";
+  const capNote = capital > 0 ? `資金（${money(capital)}ドル）の2%＝${money(capital * 0.02)}ドルが、1回の手仕舞いで許せる損失の上限です。` : "「3 注文プラン」にトータル資金額を入れると、資金の2%に収まる枚数を出します。";
   const mism = premiumMismatchText(t, price, strike, "risk");
   const fbNote = ivFallback ? `※支払いプレミアム${premium.toFixed(2)}に合うIVが、見つかりませんでした（このプレミアムは、この権利行使価格${K2 !== null ? "のスプレッド" : ""}の理論上の価格の範囲の外です。IVを大きくしても小さくしても、この価格になりません）。このため、表は、${ivFallback}で計算しています。損益は、入力した支払いプレミアムを基準にするので、実際の価格とずれます。権利行使価格・プレミアム${K2 !== null ? "（差し引き後の正味）" : ""}の入力を、確認してください。買い側をAsk（売値）、売り側をBid（買値）で入れると、中間値で計算した理論価格より、差し引き後の正味が大きくなり、IVで再現できないことがあります。<br>` : "";
   els.buyRiskNote.innerHTML = `${fbNote}${mism ? mism + "<br>" : ""}${warn}${capNote}${riskNote}<br>・オプションの価格は、満期までの日数・IV（${ivSrc}${tbl.iv !== null ? `：${(tbl.iv * 100).toFixed(1)}%` : ""}）はそのままで、株価だけが線まで動いたとしたBlack-Scholes（金利0・配当なし）の目安です。実際は、IVの変化や時間の経過、売買の差でずれます。`
@@ -3772,11 +3784,11 @@ function renderVerdict(t) {
   const c = band.cond;
   if (c) {
     const base = `直近7営業日のうち、${c.down ? "下落" : "上昇"}${t.momentumThresholdPct}%以上の日が${c.hitDays}/7日`;
-    if (c.hitDays >= c.rec) add("good", "値動きの条件", `${base}（推奨の${c.rec}日以上）`, "#s1", "1 最低条件");
-    else if (c.hitDays >= 1) add("ok", "値動きの条件", `${base}（最低条件は満たす。推奨の${c.rec}日には届いていません）`, "#s1", "1 最低条件");
-    else add("ng", "値動きの条件", `${base}（最低条件を満たしていません）`, "#s1", "1 最低条件");
+    if (c.hitDays >= c.rec) add("good", "値動きの条件", `${base}（推奨の${c.rec}日以上）`, "#s1", "2 エントリー条件");
+    else if (c.hitDays >= 1) add("ok", "値動きの条件", `${base}（最低条件は満たす。推奨の${c.rec}日には届いていません）`, "#s1", "2 エントリー条件");
+    else add("ng", "値動きの条件", `${base}（最低条件を満たしていません）`, "#s1", "2 エントリー条件");
   } else {
-    add("na", "値動きの条件", "計算できません（データが足りません）", "#s1", "1 最低条件");
+    add("na", "値動きの条件", "計算できません（データが足りません）", "#s1", "2 エントリー条件");
   }
   // 2. 過去の実績
   const it = band.itm;
@@ -3803,8 +3815,14 @@ function renderVerdict(t) {
       const ml = (t.rrSpreadWidth - prem) * 100 * qty;
       if (ml <= allowed) add("good", "損失の大きさ", `最大損失（${qtyTxt}で${usd(ml)}）でも、資金の2%（${usd(allowed)}）以内です`, riskHref, SEC.risk);
       else add("ok", "損失の大きさ", `最大損失（${qtyTxt}で${usd(ml)}）は、資金の2%（${usd(allowed)}）を超えます。損切りの目安${lim ? `（買い戻し価格 ${lim}）` : ""}で手仕舞う前提です`, riskHref, SEC.risk);
+    } else if (OPTION_TYPES[t.typeKey].itmWhen === "below") {
+      // プット売り(単体): 株価が0になったときが最大損失で、上限がある
+      const closes = periodClosesOf(t);
+      const ml = (effStrikeOf(t, closes[closes.length - 1]) - prem) * 100 * qty;
+      if (ml <= allowed) add("good", "損失の大きさ", `最大損失（株価が0になった場合。${qtyTxt}で${usd(ml)}）でも、資金の2%（${usd(allowed)}）以内です`, riskHref, SEC.risk);
+      else add("warn", "損失の大きさ", `最大損失は${usd(ml)}（株価が0になった場合。${qtyTxt}）で、資金の2%（${usd(allowed)}）を超えます。損切りの目安${lim ? `（買い戻し価格 ${lim}）` : "（資金の2%まで）"}を、先に決めておきます`, riskHref, SEC.risk);
     } else {
-      add("warn", "損失の大きさ", `単体の売りは、損失に上限がありません。損切りの目安${lim ? `（買い戻し価格 ${lim}。${qtyTxt}で資金の2%＝${usd(allowed)}）` : "（資金の2%まで）"}を、先に決めておきます`, riskHref, SEC.risk);
+      add("warn", "損失の大きさ", `単体のコール売りは、損失に上限がありません。損切りの目安${lim ? `（買い戻し価格 ${lim}。${qtyTxt}で資金の2%＝${usd(allowed)}）` : "（資金の2%まで）"}を、先に決めておきます`, riskHref, SEC.risk);
     }
   } else {
     const pay = payNetOf(t);
@@ -3874,7 +3892,7 @@ async function runExample() {
   persistState();
   switchTab(activeTabId);
   if (t.closesFull) renderAll(t);
-  setStatus(`QQQ の例で表示しました。${filled.length ? `空欄だった項目に、例の値を入れました（${filled.join("・")}。プレミアムは、HVから計算した理論価格です）。` : ""}結論カード（2 注文プランの下）を見てみましょう。`);
+  setStatus(`QQQ の例で表示しました。${filled.length ? `空欄だった項目に、例の値を入れました（${filled.join("・")}。プレミアムは、HVから計算した理論価格です）。` : ""}結論カード（3 注文プランの下）を見てみましょう。`);
   if (els.verdictCard && !els.verdictCard.hidden) els.verdictCard.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 const INTRO_KEY = "itm-tool-intro-hidden-v1";
