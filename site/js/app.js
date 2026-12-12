@@ -1689,9 +1689,14 @@ function syncOrderDerived(t) {
 
   // 売りの権利行使価格の表示(売り系は、単体でもスプレッドでも入力できる)
   if (sellEff !== null) {
-    els.rrSellStrikeHint.textContent = entered
+    const pctOfClose = `終値${latest.toFixed(2)}の${((sellEff / latest) * 100).toFixed(1)}%`;
+    const fullText = entered
       ? `入力値を使います（終値に対する比率は${ratio4(sellEff, latest, itmWhen)}）。分析のITM確率も、この権利行使価格で計算します`
       : `空欄のときは、比率から決めた ${fmtStrike(sellEff)} を使います（比率は、権利行使価格が${fmtStrike(sellEff)}になるように合わせます）`;
+    const simpleText = entered
+      ? `${pctOfClose}の価格です。分析のITM確率も、この権利行使価格で計算します`
+      : `空欄のときは、${fmtStrike(sellEff)}（${pctOfClose}）を使います`;
+    els.rrSellStrikeHint.innerHTML = `<span class="v-full">${fullText}</span><span class="v-simple">${simpleText}</span>`;
   } else {
     els.rrSellStrikeHint.textContent = "";
   }
@@ -3802,7 +3807,9 @@ function setupPlanJump() {
   const onClick = (e) => {
     const b = e.target.closest("[data-jump]");
     if (!b) return;
-    const el = document.getElementById(b.dataset.jump);
+    // かんたん表示では、比率の欄の代わりに、権利行使価格の欄へ移動する
+    const jumpId = b.dataset.jump === "ratioInput" && document.body.dataset.view === "simple" ? "rrSellStrikeInput" : b.dataset.jump;
+    const el = document.getElementById(jumpId);
     if (!el) return;
     let d = el.closest("details");
     while (d) { d.open = true; d = d.parentElement ? d.parentElement.closest("details") : null; }
@@ -3977,6 +3984,14 @@ function setView(view) {
   const hint = document.getElementById("viewHint");
   if (hint) hint.textContent = VIEW_HINT[view];
   setOrderPeek(false);
+  // かんたん表示では、比率の欄を隠して、権利行使価格の欄を必須の入力にする
+  const strikeField = els.rrSellStrikeInput && els.rrSellStrikeInput.closest(".field");
+  if (strikeField) strikeField.dataset.req = view === "simple" ? "must" : "opt";
+  const strikeInput = els.rrSellStrikeInput;
+  if (strikeInput) {
+    strikeInput.dataset.fullPlaceholder = strikeInput.dataset.fullPlaceholder || strikeInput.placeholder;
+    strikeInput.placeholder = view === "simple" ? "価格を入力（整数）" : strikeInput.dataset.fullPlaceholder;
+  }
   try { localStorage.setItem(VIEW_KEY, view); } catch (e) { /* 保存できなくても切り替える */ }
 }
 // 初めて開いた人は「かんたん」、これまで使っていた人(保存された入力がある)は「詳しい」。入力の保存より先に呼ぶこと。
