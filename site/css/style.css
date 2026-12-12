@@ -647,8 +647,10 @@ details.explain-fold p.sub{margin:6px 0 0}
 button.th-explain{background:none;border:0;border-radius:0;padding:0;font:inherit;color:inherit;text-align:inherit;line-height:inherit;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 button.th-explain[aria-expanded="true"]{color:var(--accent)}
 /* 表示の切り替え(かんたん／詳しい) */
-.view-switch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 12px}
-.view-switch .view-label{font-size:13px;font-weight:700}
+.view-switch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 0;padding:14px 16px;background:var(--card);border:2px solid var(--accent);border-radius:12px}
+.view-switch .view-label{font-size:18px;font-weight:700;color:var(--fg)}
+.view-switch .sp-btn{font-size:16px;font-weight:700;padding:8px 24px}
+.view-switch .field-hint{flex:1 1 100%;font-size:14px;font-weight:700;color:var(--fg)}
 .simple-only,.peek-row{display:none}
 body[data-view="simple"] .simple-only{display:block}
 body[data-view="simple"] #planInputsCard .field[data-req="opt"]:not(.sp-keep),
@@ -659,3 +661,4 @@ body[data-view="simple"]:not([data-peek]) #orderCard{display:none}
 body[data-view="simple"] :is(#s2b,#s3,#s4,#s5,#s6):not([open])>summary::after{content:"▼ 詳しく見る"}
 .stat{max-width:100%}
 .stat .stat-sub{overflow-x:auto}
+details.sec>summary .d .d-lead{color:var(--fg);font-size:13.5px;font-weight:700}
