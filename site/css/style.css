@@ -693,3 +693,9 @@ body[data-view="simple"] .today-banner[hidden]{display:none}
 .result-head .today-banner{margin:6px 0 10px}
 .study-fold{margin:0}
 body:not([data-view="simple"]) .study-fold>summary{margin:0 0 8px}
+.today-banner .brs-text{margin:0 0 6px;font-size:14.5px;line-height:1.7;color:var(--fg)}
+.today-banner .brs-text b{font-size:16px}
+.today-banner.warn{border-color:var(--gC);background:color-mix(in srgb,var(--gC) 12%,transparent)}
+.today-banner.warn b{color:var(--gC)}
+.today-banner.on .brs-text b{color:var(--accent)}
+body:not([data-view="simple"]) #buyRiskFold>summary{display:none}

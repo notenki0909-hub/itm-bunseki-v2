@@ -3555,6 +3555,40 @@ function renderBuyStudy(t) {
   card.hidden = false;
 }
 
+// かんたん表示の5: 資金の2%に収まるかと、手仕舞いの線だけを出す(残りは折りたたみ)
+function renderBuyRiskSimple(kind, html) {
+  const box = document.getElementById("buyRiskSimple");
+  if (!box) return;
+  box.className = `today-banner simple-only ${kind}`;
+  box.innerHTML = html;
+  box.hidden = !html;
+}
+
+function renderBuyRiskSimpleResult(t, tbl, sel, price, premium, capital) {
+  const num = (x) => x.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
+  const n = t.planQty > 0 ? t.planQty : 1;
+  const nTxt = t.planQty > 0 ? `${n}枚の場合` : "枚数が未入力のため、1枚の場合";
+  const subs = [nTxt];
+  let kind = "off";
+  let verdict = "「3 注文プラン」にトータル資金額と支払いプレミアム額を入れると、資金の2%に収まるかを判定します。";
+  if (capital > 0 && tbl.premium > 0) {
+    const lossAll = tbl.premium * 100 * n;
+    const allowed = capital * 0.02;
+    const within = lossAll <= allowed;
+    kind = within ? "on" : "warn";
+    verdict = `全損${within ? "しても" : "すると"}、損失は最大<b>${num(lossAll)}ドル</b>（資金の${(lossAll / capital * 100).toFixed(2)}%）で、上限（資金の2%＝${num(allowed)}ドル）${within ? "<b>以内に収まります</b>" : "を<b>超えます</b>"}。`;
+    if (premium === null) subs.push("支払いプレミアム額が未入力のため、仮定のIVの理論価格で計算しています");
+  }
+  let riskLine = "";
+  const r = tbl.riskRow;
+  if (r && r.alreadyOver) riskLine = `<div class="brs-text">いまの価格で、すでに損失が資金の2%を超える計算です（詳しい内容を確認してください）。</div>`;
+  else if (r) riskLine = `<div class="today-main">資金2%で手仕舞う線：<b>${r.line.toFixed(2)}</b></div>`;
+  renderBuyRiskSimple(kind, `<div class="brs-text">${verdict}</div>`
+    + `<div class="today-main">手仕舞いの線（ATR×${sel.mult}）：<b>${sel.line.toFixed(2)}</b></div>`
+    + riskLine
+    + `<div class="today-sub">線の位置は、終値${price.toFixed(2)}から${pctTxt(sel.movePct, 1)}。${subs.join("。")}。終値がこの線に届いたら手仕舞う目安です。</div>`);
+}
+
 // 固定の線(買った時点で決めて動かさない)。ATR倍率ごとに、線に届いたときの株・オプションの損失と、資金の2%に収まる数量を並べる。
 function renderBuyRisk(t, price, strike, asOfDate) {
   const card = els.buyRiskCard;
@@ -3564,6 +3598,7 @@ function renderBuyRisk(t, price, strike, asOfDate) {
     els.buyRiskSummary.innerHTML = "";
     els.buyRiskBody.innerHTML = "";
     els.buyRiskNote.textContent = "高値・安値を取得できていないため、固定の線を計算できません。「分析する」を押し直してください。";
+    renderBuyRiskSimple("off", "高値・安値を取得できていないため、固定の線を計算できません。「分析する」を押し直してください。");
     card.hidden = false;
     return;
   }
@@ -3573,6 +3608,7 @@ function renderBuyRisk(t, price, strike, asOfDate) {
     els.buyRiskSummary.innerHTML = "";
     els.buyRiskBody.innerHTML = "";
     els.buyRiskNote.textContent = "売り側の権利行使価格（または差額）を入力すると、スプレッドの価格で、固定の線を計算します。";
+    renderBuyRiskSimple("off", els.buyRiskNote.textContent);
     if (els.buyTimeBody) { els.buyTimeHead.innerHTML = ""; els.buyTimeBody.innerHTML = ""; els.buyTimeIntro.textContent = ""; els.buyTimeNote.textContent = ""; }
     card.hidden = false;
     return;
@@ -3652,6 +3688,7 @@ function renderBuyRisk(t, price, strike, asOfDate) {
   els.buyRiskNote.innerHTML = `${fbNote}${mism ? mism + "<br>" : ""}${warn}${capNote}${riskNote}<br>・オプションの価格は、満期までの日数・IV（${ivSrc}${tbl.iv !== null ? `：${(tbl.iv * 100).toFixed(1)}%` : ""}）はそのままで、株価だけが線まで動いたとしたBlack-Scholes（金利0・配当なし）の目安です。実際は、IVの変化や時間の経過、売買の差でずれます。`
     + `<br>・オプションの損失は、最大でも支払ったプレミアムです。満期が短い・OTMのとき、線に届く前に全損することがあります。`
     + `<br>・線は、期待値を上げるものではなく、<b>損失の大きさを決めるもの</b>です（過去の検証では、倍率を大きくするほど、平均と勝率は上がり、最悪の損失が深くなりました）。`;
+  renderBuyRiskSimpleResult(t, tbl, sel, price, premium, capital);
   renderBuyTime(t, price, strike, asOfDate, tbl, kind, capital, ivSrc);
   card.hidden = false;
   if (lastCone) drawCone(lastCone.t, lastCone.iv); // 手仕舞いの線・資金2%の線を、コーン図に反映する
@@ -4005,7 +4042,7 @@ async function runExample() {
 // ---- 表示の切り替え(かんたん／詳しい) ----
 // かんたん: 任意の欄を隠し、4・6・7の区分を閉じておく(見出しを押せば開く)。設定は、売り・買いで共通。
 const VIEW_KEY = "itm-tool-view-v1";
-const SIMPLE_FOLDED = ["s2b", "s3", "s4", "s5", "s6", "rrFold", "buyStudyFold"]; // rrFold=5の中の「損切りの目安とリスクリワード」、buyStudyFold=買いの2の過去の結果の表
+const SIMPLE_FOLDED = ["s2b", "s3", "s4", "s5", "s6", "rrFold", "buyStudyFold", "buyRiskFold"]; // rrFold=5の中の「損切りの目安とリスクリワード」、buyStudyFold=買いの2の過去の結果の表、buyRiskFold=買いの5の詳しい内容
 const VIEW_HINT = {
   simple: "必要な欄と区分だけを開いています。4・6・7は「詳しく見る」で開けます。",
   full: "すべての欄と区分を表示しています。",

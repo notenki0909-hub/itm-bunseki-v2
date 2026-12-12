@@ -478,6 +478,9 @@ IVとプレミアムの両方を入力しているときは、金利は使いま
     <summary><span class="t"><span class="n">5</span>リスク確認：ここまで<span class="line-dir">下がった</span>ら手仕舞う（固定の線）</span><span class="d">買った時点で決めて動かさない線。線に届いたときの損失と、資金の2%に収まる数量を、ATR倍率ごとに並べます</span></summary>
     <div class="body">
       <div id="buyRiskCard" class="card in-sec" hidden>
+        <div id="buyRiskSimple" class="today-banner simple-only" hidden></div>
+        <details id="buyRiskFold" class="rr-fold study-fold" open>
+          <summary><h3>詳しい内容（根拠・ATR倍率ごとの表・時間的価値の減少の目安）</h3></summary>
         <p class="basis basis-none"><i></i><b>根拠：ATR（直近の値幅）とBlack-Scholesの理論価格</b>　Pineの「ATR×倍率」の考え方を、<b>買った時点で決める固定の線</b>としてだけ使います。トレンドの判定や、日々の切り上げは使いません。</p>
         <div class="summary" id="buyRiskSummary"></div>
         <div class="volatility-wrap"><table class="volatility-table bs-table">
@@ -493,6 +496,7 @@ IVとプレミアムの両方を入力しているときは、金利は使いま
           <tbody id="buyTimeBody"></tbody>
         </table></div>
         <p class="sub" id="buyTimeNote" style="margin:8px 0 0"></p>
+        </details>
       </div>
     </div>
   </details>
