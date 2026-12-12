@@ -169,9 +169,25 @@ function render() {
 }
 
 // ---- 満期時の通算損益のグラフ(詳細版) ----
+// スマホ幅では横360の寸法で描き、文字が小さくなりすぎないようにする(分析ページのグラフと同じ)
+const narrowScreen = window.matchMedia("(max-width:600px)");
+let lastChartResult = null;
+
+// SVGの文字のおおよその幅(半角は文字サイズの0.6倍、全角は1倍)
+const textWidth = (s, size) => [...s].reduce((a, c) => a + (c.charCodeAt(0) < 256 || c === "−" ? size * 0.6 : size), 0);
+// 中央ぞろえの文字が、図の左右からはみ出さない位置にする
+const clampCenter = (cx, tw, left, right) => Math.min(right - tw / 2, Math.max(left + tw / 2, cx));
+
 function renderChart(r) {
+  lastChartResult = r;
   const newSell = num(els.newSell), newBuy = num(els.newBuy);
-  const w = 640, h = 270, padL = 64, padR = 22, padT = 22, padB = 40;
+  const narrow = narrowScreen.matches;
+  const fs = narrow ? 11.5 : 10.5; // 目盛りと名前の文字
+  const fsBold = narrow ? 12 : 11; // 損益分岐点の文字
+  const dollars = (v) => `${Math.round(v * 100) >= 0 ? "+" : "−"}${Math.abs(v * 100).toLocaleString("ja-JP", { maximumFractionDigits: 0 })}ドル`;
+  const w = narrow ? 360 : 640, h = 270, padR = narrow ? 12 : 22, padT = 22, padB = 40;
+  const labelW = Math.max(textWidth(dollars(r.maxProfit), fs), textWidth(dollars(r.maxLoss), fs));
+  const padL = narrow ? Math.ceil(labelW) + 13 : Math.max(64, Math.ceil(labelW) + 13);
   const width = newSell - newBuy;
   const pad = Math.max(width * 0.6, newSell * 0.02);
   let x0 = newBuy - pad, x1 = newSell + pad;
@@ -182,35 +198,49 @@ function renderChart(r) {
   const X = (v) => padL + ((w - padL - padR) * (v - x0)) / (x1 - x0);
   const Y = (v) => padT + ((h - padT - padB) * (yTop - v)) / (yTop - yBot);
   const f = (v) => v.toFixed(1);
+  const halo = `stroke="var(--card)" stroke-width="3" stroke-linejoin="round" paint-order="stroke"`;
   const pts = [[x0, r.maxLoss], [newBuy, r.maxLoss], [newSell, r.maxProfit], [x1, r.maxProfit]];
   const line = pts.map(([sx, sy]) => `${f(X(sx))},${f(Y(sy))}`).join(" ");
   const area = `${line} ${f(X(x1))},${f(Y(0))} ${f(X(x0))},${f(Y(0))}`;
-  const dollars = (v) => `${Math.round(v * 100) >= 0 ? "+" : "−"}${Math.abs(v * 100).toLocaleString("ja-JP", { maximumFractionDigits: 0 })}ドル`;
   let svg = `<svg viewBox="0 0 ${w} ${h}" class="chart roll-chart-svg" role="img" aria-label="満期時の通算損益">`
     + `<defs><clipPath id="rollClipUp"><rect x="0" y="0" width="${w}" height="${f(Y(0))}"/></clipPath>`
     + `<clipPath id="rollClipDown"><rect x="0" y="${f(Y(0))}" width="${w}" height="${h}"/></clipPath></defs>`
     + `<polygon points="${area}" fill="var(--gA)" fill-opacity="0.22" clip-path="url(#rollClipUp)"/>`
     + `<polygon points="${area}" fill="var(--gC)" fill-opacity="0.22" clip-path="url(#rollClipDown)"/>`
     + `<line x1="${padL}" y1="${f(Y(0))}" x2="${w - padR}" y2="${f(Y(0))}" stroke="var(--muted)" stroke-width="1"/>`
-    + `<text x="${padL - 6}" y="${f(Y(0) + 4)}" font-size="10.5" text-anchor="end" fill="var(--muted)">0</text>`
     + `<polyline points="${line}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
-  // 最大利益・最大損失の目盛り
-  svg += `<text x="${padL - 6}" y="${f(Y(r.maxProfit) + 4)}" font-size="10.5" text-anchor="end" fill="var(--fg)">${dollars(r.maxProfit)}</text>`;
-  svg += `<text x="${padL - 6}" y="${f(Y(r.maxLoss) + 4)}" font-size="10.5" text-anchor="end" fill="var(--fg)">${dollars(r.maxLoss)}</text>`;
-  // 権利行使価格(縦の点線)
-  const vline = (v, label, color, dy) => `<line x1="${f(X(v))}" y1="${padT}" x2="${f(X(v))}" y2="${h - padB}" stroke="${color}" stroke-width="1" stroke-dasharray="4 3"/>`
-    + `<text x="${f(X(v))}" y="${h - padB + dy}" font-size="10.5" text-anchor="middle" fill="var(--fg)">${label}</text>`;
-  svg += vline(newBuy, `買 ${fmt(newBuy)}`, "var(--muted)", 14);
-  svg += vline(newSell, `売 ${fmt(newSell)}`, "var(--muted)", 14);
-  if (r.breakEven !== null) {
-    svg += `<circle cx="${f(X(r.breakEven))}" cy="${f(Y(0))}" r="4.5" fill="var(--fg)"/>`
-      + `<text x="${f(X(r.breakEven))}" y="${f(Y(0) - 9)}" font-size="11" font-weight="700" text-anchor="middle" fill="var(--fg)">損益分岐点 ${fmt(r.breakEven)}</text>`;
-  }
+  // 0・最大利益・最大損失の目盛り(近いときは、重ならないように上下へずらす)
+  const gap = fs + 4;
+  const yZero = Y(0) + 4;
+  let yP = Y(r.maxProfit) + 4, yL = Y(r.maxLoss) + 4;
+  if (r.maxProfit < 0) { yP = Math.max(yP, yZero + gap); yL = Math.max(yL, yP + gap); }
+  else if (r.maxLoss > 0) { yL = Math.min(yL, yZero - gap); yP = Math.min(yP, yL - gap); }
+  else { yP = Math.min(yP, yZero - gap); yL = Math.max(yL, yZero + gap); }
+  const yLabel = (y, text, color) => `<text x="${padL - 6}" y="${f(y)}" font-size="${fs}" text-anchor="end" fill="${color}">${text}</text>`;
+  svg += yLabel(yZero, "0", "var(--muted)") + yLabel(yP, dollars(r.maxProfit), "var(--fg)") + yLabel(yL, dollars(r.maxLoss), "var(--fg)");
+  // 権利行使価格(縦の点線)。2本の名前が重なるときは、左右に離す
+  const vline = (v) => `<line x1="${f(X(v))}" y1="${padT}" x2="${f(X(v))}" y2="${h - padB}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 3"/>`;
+  const buyText = `買 ${fmt(newBuy)}`, sellText = `売 ${fmt(newSell)}`;
+  const buyW = textWidth(buyText, fs), sellW = textWidth(sellText, fs);
+  const need = (buyW + sellW) / 2 + 8;
+  let buyX = X(newBuy), sellX = X(newSell);
+  if (sellX - buyX < need) { const mid = (buyX + sellX) / 2; buyX = mid - need / 2; sellX = mid + need / 2; }
+  buyX = clampCenter(buyX, buyW, 2, w - 2);
+  sellX = clampCenter(Math.max(sellX, buyX + need), sellW, 2, w - 2);
+  const xLabel = (x, text) => `<text x="${f(x)}" y="${h - padB + 14}" font-size="${fs}" text-anchor="middle" fill="var(--fg)">${text}</text>`;
+  svg += vline(newBuy) + vline(newSell) + xLabel(buyX, buyText) + xLabel(sellX, sellText);
+  // 現在値の線は、損益分岐点の文字より先に描く(文字の上を線が通らないように)
   if (itmPrice !== null) {
+    const t = `現在値 ${fmt(itmPrice)}`;
     svg += `<line x1="${f(X(itmPrice))}" y1="${padT}" x2="${f(X(itmPrice))}" y2="${h - padB}" stroke="var(--gradOrange)" stroke-width="1.6"/>`
-      + `<text x="${f(X(itmPrice))}" y="${padT - 6}" font-size="10.5" font-weight="700" text-anchor="middle" fill="var(--gradOrange)">現在値 ${fmt(itmPrice)}</text>`;
+      + `<text x="${f(clampCenter(X(itmPrice), textWidth(t, fs), 2, w - 2))}" y="${padT - 6}" font-size="${fs}" font-weight="700" text-anchor="middle" fill="var(--gradOrange)">${t}</text>`;
   }
-  svg += `<text x="${w - padR}" y="${h - 4}" font-size="10.5" text-anchor="end" fill="var(--muted)">満期時の株価 →</text></svg>`;
+  if (r.breakEven !== null) {
+    const t = `損益分岐点 ${fmt(r.breakEven)}`;
+    svg += `<circle cx="${f(X(r.breakEven))}" cy="${f(Y(0))}" r="4.5" fill="var(--fg)"/>`
+      + `<text x="${f(clampCenter(X(r.breakEven), textWidth(t, fsBold), padL, w - 2))}" y="${f(Y(0) - 9)}" font-size="${fsBold}" font-weight="700" text-anchor="middle" fill="var(--fg)" ${halo}>${t}</text>`;
+  }
+  svg += `<text x="${w - padR}" y="${h - 4}" font-size="${fs}" text-anchor="end" fill="var(--muted)">満期時の株価 →</text></svg>`;
   els.chart.innerHTML = svg;
   els.chartNote.textContent = "緑＝通算でプラス、赤＝マイナスの範囲です。新規を満期まで持った場合のグラフで、新規を途中で利確する場合は、上の総合損益を見てください。";
   els.chartCard.hidden = false;
@@ -293,6 +323,8 @@ function init() {
   els.modeSimple.addEventListener("click", () => { mode = "simple"; save(); applyMode(); });
   els.modeDetail.addEventListener("click", () => { mode = "detail"; save(); applyMode(); });
   els.itmBtn.addEventListener("click", () => { save(); runItm(); });
+  // 画面の幅が600pxをまたいだら、グラフを描き直す
+  narrowScreen.addEventListener("change", () => { if (lastChartResult && !els.chartCard.hidden) renderChart(lastChartResult); });
   els.ticker.addEventListener("keydown", (e) => { if (e.key === "Enter") { save(); runItm(); } });
   applyMode();
 }
