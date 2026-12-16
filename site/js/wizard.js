@@ -13,6 +13,40 @@ const field = (id) => document.getElementById(id)?.closest(".field") ?? null;
 const num = (id) => Number(document.getElementById(id)?.value) || 0;
 const isSpread = () => document.body.dataset.mode === "sp";
 
+// 損切の方法(売り)。トータル資金額か発注枚数が未入力のあいだは、「資金の2%まで」を選べないようにする(価格を計算できないため)。
+// 順番に入力する画面を出ているあいだだけ。閉じる・手順を変えるときに、元に戻す。
+const STOP_CAP_LABEL = "資金の2%まで";
+const stopCapOption = () => document.querySelector('#stopBasisSelect option[value="cap"]');
+let stopForced = false; // 「資金の2%まで」だったのを、選べないため「1.9〜2倍」に変えた
+function setStopBasis(value) {
+  const select = document.getElementById("stopBasisSelect");
+  if (!select || select.value === value) return;
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+function resetStopOptions() {
+  const o = stopCapOption();
+  if (o) { o.disabled = false; o.textContent = STOP_CAP_LABEL; }
+}
+// 選べないようにして変えていた場合は、初期値の「資金の2%まで」に戻す
+function restoreStopBasis() {
+  if (!stopForced) return;
+  stopForced = false;
+  setStopBasis("cap");
+}
+// 選べないようにしたときは、その理由の文を返す
+function limitStopOptions() {
+  const select = document.getElementById("stopBasisSelect");
+  const o = stopCapOption();
+  if (!select || !o) return "";
+  const missing = !(num("riskCapitalInput") > 0) ? "トータル資金額" : !(num("planQtyInput") >= 1) ? "発注する枚数" : "";
+  if (!missing) { restoreStopBasis(); return ""; } // 戻って資金を入れた場合は、初期値に戻す
+  o.disabled = true;
+  o.textContent = `${STOP_CAP_LABEL}（${missing}を入れると選べます）`;
+  if (select.value === "cap") { stopForced = true; setStopBasis("mult"); }
+  return `${missing}が未入力のため、「${STOP_CAP_LABEL}」は選べません。選ぶときは、「戻る」で${missing}を入れてください。`;
+}
+
 // 手順の定義。els=この手順で表示する入力欄、check=「次へ」の前の確認(問題があれば文を返す)
 function steps(page) {
   return [
@@ -70,6 +104,7 @@ function steps(page) {
       title: "損切の方法を選んでください",
       desc: "ロスカット（損切り）の逆指値の価格を、何で決めるかを選びます。「資金の2%まで」は、前の画面で入れた資金と枚数から計算します。",
       els: () => [field("stopBasisSelect")],
+      limitStop: true,
     }] : []),
   ];
 }
@@ -83,6 +118,8 @@ function steps(page) {
  */
 export function setupWizard(api) {
   const list = steps(api.page);
+  // 自分で「損切の基準」を選び直したときは、閉じるときに初期値へ戻さない(プログラムによる変更は isTrusted=false)
+  document.getElementById("stopBasisSelect")?.addEventListener("change", (e) => { if (e.isTrusted) stopForced = false; });
   let root = null;
   let borrowed = []; // [目印, 要素]
   let index = -1; // -1=入口
@@ -90,6 +127,7 @@ export function setupWizard(api) {
   const seen = () => { try { localStorage.setItem(WIZARD_SEEN_KEY, "1"); } catch (e) { /* 保存できなくても動く */ } };
 
   const giveBack = () => {
+    resetStopOptions();
     for (const [mark, el] of borrowed.reverse()) {
       mark.parentNode.insertBefore(el, mark);
       mark.remove();
@@ -107,6 +145,7 @@ export function setupWizard(api) {
   const close = () => {
     if (!root) return;
     giveBack();
+    restoreStopBasis(); // 資金が未入力のまま閉じたときは、初期値(資金の2%まで。未入力の間は1.9〜2倍で表示)に戻す
     root.remove();
     root = null;
     document.body.classList.remove("wiz-open");
@@ -144,6 +183,10 @@ export function setupWizard(api) {
     q(".wiz-title").textContent = step.title;
     q(".wiz-desc").textContent = step.descNaked && !isSpread() ? step.descNaked : step.desc;
     for (const el of step.els()) borrow(el, q(".wiz-fields"));
+    if (step.limitStop) {
+      const why = limitStopOptions();
+      if (why) q(".wiz-desc").textContent += ` ${why}`;
+    }
     q(".wiz-box").scrollTop = 0;
   };
 
