@@ -436,6 +436,7 @@ const els = {
   ratioPremHint: document.getElementById("ratioPremHint"),
   ratioSummary: document.getElementById("ratioSummary"),
   ratioActions: document.getElementById("ratioActions"),
+  orderTheoryNote: document.getElementById("orderTheoryNote"),
   rrPremiumStrikeNote: document.getElementById("rrPremiumStrikeNote"),
   ratioNoticeBottom: document.getElementById("ratioNoticeBottom"),
   ratioBody: document.getElementById("ratioBody"),
@@ -1273,7 +1274,7 @@ function drawCone(t, iv) {
   const emp = computeEmpiricalCone(pc, days);
   // 損益分岐点＝権利行使価格±プレミアム(売りは受取、買いは支払い)。プレミアムが未入力なら、線は引かない
   const grp = typeGroup(t.typeKey);
-  const premBe = grp === "sell" ? t.rrPremium : payNetOf(t);
+  const premBe = premiumOf(t);
   const strikeBe = grp === "sell" ? sellStrikeOf(t, cb.price) : effStrikeOf(t, cb.price);
   const beVal = premBe !== null && premBe > 0 ? strikeBe + (cb.type.itmWhen === "below" ? -premBe : premBe) : null;
   const beIsBarrier = isBeBase(t); // 判定の基準が損益分岐点のときは、赤い破線が損益分岐点
@@ -1713,7 +1714,36 @@ function lossBasisOf(t) {
 
 // 注文時のプレミアム額。売り系は受取プレミアム額、買い系は支払いプレミアム額。
 function premiumOf(t) {
-  return typeGroup(t.typeKey) === "sell" ? t.rrPremium : payNetOf(t);
+  return typeGroup(t.typeKey) === "sell" ? (t.rrPremium !== null ? t.rrPremium : theoryPremiumOf(t)) : payNetOf(t);
+}
+
+// 売り系で、受取プレミアム額が未入力のときに採用する理論値(1株あたり)。Black-Scholes(金利0・配当なし)。
+// IV(売り建て側)の入力があればそのIV、なければ満期と同じ長さのHVを、売り脚・買い脚とも一律のIVとみなす。計算できないときはnull。
+function theoryPremiumOf(t) {
+  if (typeGroup(t.typeKey) !== "sell" || !t.closesFull) return null;
+  const { closes } = viewDataOf(t);
+  if (!closes || closes.length < 12 || !(t.windowDays > 0)) return null;
+  const hv = computeHv(closes, t.windowDays);
+  if (hv === null) return null;
+  const price = closes[closes.length - 1];
+  const kind = OPTION_TYPES[t.typeKey].itmWhen === "below" ? "put" : "call";
+  const strikeSell = sellStrikeOf(t, price);
+  const isSp = t.rrVariant === "spread";
+  if (isSp && !(t.rrSpreadWidth > 0)) return null;
+  const strikeBuy = isSp ? (kind === "put" ? strikeSell - t.rrSpreadWidth : strikeSell + t.rrSpreadWidth) : null;
+  if (strikeBuy !== null && !(strikeBuy > 0)) return null;
+  const ivSell = t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : hv;
+  const ivBuy = t.rrIvBuy !== null && t.rrIvBuy > 0 ? t.rrIvBuy / 100 : ivSell;
+  const p = positionValue({ kind, S: price, strikeSell, strikeBuy, T: t.windowDays / TRADING_DAYS_PER_YEAR, ivSell, ivBuy });
+  return p > 0.005 ? Math.round(p * 100) / 100 : null;
+}
+// 受取プレミアム額が未入力で、理論値を採用しているときの説明(採用していないときは空)
+function theoryPremiumText(t) {
+  if (typeGroup(t.typeKey) !== "sell" || t.rrPremium !== null) return "";
+  const v = theoryPremiumOf(t);
+  if (v === null) return "";
+  const src = t.rrIvSell !== null && t.rrIvSell > 0 ? `入力したIV ${t.rrIvSell}%` : "満期と同じ長さのHV";
+  return `受取プレミアム額が未入力なので、理論値 ${v.toFixed(2)} を採用しています（${src}で計算）。受取プレミアム額を入力すると、入力した額に切り替わります。`;
 }
 
 // 売り/買い・単体/SPで使う入力欄が違うため、body属性に現在の状態を書き込み、
@@ -1848,7 +1878,7 @@ function syncOrderDerived(t) {
     els.rrPremiumHint.textContent = net === null ? "売りと買いのプレミアムを入力すると、自動で計算します"
       : net < 0 ? "買いのプレミアムが、売りより高くなっています" : `売り ${t.rrPremSell.toFixed(2)} − 買い ${t.rrPremBuy.toFixed(2)}（自動計算）`;
   } else {
-    els.rrPremiumHint.textContent = "";
+    els.rrPremiumHint.textContent = theoryPremiumText(t);
   }
 }
 
@@ -1879,9 +1909,10 @@ function renderOrderCard(t) {
   els.orderMaxLossField.hidden = !showMaxLoss;
   if (showMaxLoss) {
     const width = lossBasisOf(t);
-    if (width !== null && t.rrPremium !== null) {
-      els.orderMaxLoss.textContent = fmt(width - t.rrPremium);
-      els.orderMaxLossHint.textContent = `差額${fmt(width)}−受取${fmt(t.rrPremium)}`;
+    const pmL = premiumOf(t);
+    if (width !== null && pmL !== null) {
+      els.orderMaxLoss.textContent = fmt(width - pmL);
+      els.orderMaxLossHint.textContent = `差額${fmt(width)}−受取${fmt(pmL)}${t.rrPremium === null ? "（理論値）" : ""}`;
     } else {
       els.orderMaxLoss.textContent = "―";
       els.orderMaxLossHint.textContent = "差額と受取プレミアム額を入力すると表示";
@@ -1906,7 +1937,7 @@ function renderOrderCard(t) {
     isSp ? labels.spread : labels.naked,
     strikeText,
     `満期まで${t.windowDays}営業日（${shiftTradingDays(dates[dates.length - 1], -t.windowDays)}）`,
-    premium === null ? "プレミアム価格 未入力" : `プレミアム価格${fmt(premium)}ドル`,
+    premium === null ? "プレミアム価格 未入力" : `プレミアム価格${fmt(premium)}ドル${group === "sell" && t.rrPremium === null ? "（理論値）" : ""}`,
   ];
   if (group === "sell") {
     const wari = profitPercentOf(t) / 10;
@@ -1953,14 +1984,16 @@ const SHARES_PER_CONTRACT_ORDER = 100;
 //  - 満期日の候補: 基準日から30〜45暦日後の金曜。2週間(10営業日)前に利確か継続かを判断、3営業日前までに決済
 // プレミアムは1株あたりの額。受取プレミアム未入力のときは、金額の項目を「―」にする。
 function renderOrderExit(t, asOfDate) {
-  const premium = t.rrPremium;
+  const premTheory = t.rrPremium === null && theoryPremiumOf(t) !== null; // 受取プレミアム額が未入力のとき、理論値を採用する
+  const premium = premTheory ? theoryPremiumOf(t) : t.rrPremium;
+  if (els.orderTheoryNote) { els.orderTheoryNote.textContent = theoryPremiumText(t); els.orderTheoryNote.hidden = !premTheory; }
   const ratio = profitPercentOf(t);
   const hasPremium = premium !== null && premium >= 0;
   const money = (v) => v.toFixed(2);
   const perContract = (v) => (v * SHARES_PER_CONTRACT_ORDER).toLocaleString("ja-JP", { maximumFractionDigits: 2 });
   const usdOf = (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 0 });
   const noInput = "受取プレミアム額を入力すると表示";
-  const ratioNote = t.rrProfitRatio === null ? `（利確割合が未入力のため、講座の基準${DEFAULT_PROFIT_PERCENT}%で計算）` : "";
+  const ratioNote = (premTheory ? "（受取は理論値）" : "") + (t.rrProfitRatio === null ? `（利確割合が未入力のため、講座の基準${DEFAULT_PROFIT_PERCENT}%で計算）` : "");
 
   // ロスカットの逆指値: 「損切の基準」(t.stopBasis)で選んだほう。"mult"＝受取プレミアムの1.9〜2倍、"cap"＝トータル投資資金の2%まで。
   // 資金の2%は、トータル資金額と発注枚数が入っているときだけ計算できる。「資金の2%まで」を選んでいても、
@@ -2480,10 +2513,13 @@ function renderIvTime(t, price, itmWhen, asOfDate) {
     els.ivTimeMsg.textContent = msg;
     els.ivTimeMsg.hidden = false;
   };
-  const premium = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
+  let premium = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
   const ivSell = t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : null;
   const ivBuy = t.rrIvBuy !== null && t.rrIvBuy > 0 ? t.rrIvBuy / 100 : null;
   if (isSp && !(t.rrSpreadWidth > 0)) { clear("権利行使価格の差額を入力すると表示します。"); return; }
+  // 受取プレミアム額もIVも未入力のときは、理論値(満期と同じ長さのHVから計算)を受取額として使う
+  let premTheory = false;
+  if (premium === null && ivSell === null && t.rrPremium === null) { const th = theoryPremiumOf(t); if (th !== null) { premium = th; premTheory = true; } }
   if (premium === null && ivSell === null) { clear("受取プレミアム額、またはIV（売り建て側）を入力すると表示します。"); return; }
   const strikeSell = sellStrikeOf(t, price);
   const strikeBuy = isSp ? (kind === "put" ? strikeSell - t.rrSpreadWidth : strikeSell + t.rrSpreadWidth) : null;
@@ -2560,11 +2596,11 @@ function renderIvTime(t, price, itmWhen, asOfDate) {
   const ivText = meta.source === "input"
     ? `IVは入力値を使っています（売り建て側 ${(meta.ivSell * 100).toFixed(1)}%${isSp ? `、買い建て側 ${(meta.ivBuy * 100).toFixed(1)}%${ivBuy === null ? "（売り建て側と同じ）" : ""}` : ""}）。`
     : `IVは、受取プレミアム額${money(premium)}に合うように逆算した ${(meta.ivSell * 100).toFixed(1)}%（売り脚・買い脚とも同じ）を使っています。`;
-  const receivedText = premium === null
+  const receivedText = (premTheory ? `受取プレミアム額が未入力のため、理論値 ${money(premium)}（満期と同じ長さのHVで計算）を採用しています。` : "") + (premium === null
     ? `受取プレミアム額が未入力のため、IVから計算した理論値 ${money(meta.v0)} を受取額の代わりにしています。`
     : (meta.source === "input" && Math.abs(meta.v0 - premium) > Math.max(0.05, premium * 0.15)
       ? `※入力したIVから計算した現在値（理論値 ${money(meta.v0)}）と、入力した受取プレミアム額 ${money(premium)} が離れています。損益は、入力した受取プレミアム額を基準にしています。`
-      : "");
+      : ""));
   els.ivTimeMsg.hidden = true;
   els.ivTimeFold.hidden = false;
   els.ivTimeFoldSum.textContent = explainFoldLabel(receivedText);
@@ -2775,7 +2811,10 @@ function renderPlanCard(t) {
   const money = (v) => v.toFixed(2);
   const usd = (v) => `${v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("ja-JP", { maximumFractionDigits: 0 })}ドル`;
   const NA = (msg) => `<span class="plan-na">―（${msg}）</span>`;
-  const premium = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
+  const premInput = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
+  const premTh = premInput === null && t.rrPremium === null ? theoryPremiumOf(t) : null; // 未入力のとき、理論値を採用する
+  const premium = premInput !== null ? premInput : premTh;
+  const premTag = premTh !== null ? "（理論値・受取プレミアム額が未入力のため）" : "";
   const ratioP = profitPercentOf(t);
   const qty = ctx.qty;
   // 1枚のときは「1枚で」と「1枚で」が重なるので、2枚以上のときだけ、枚数分の合計を足す
@@ -2794,8 +2833,8 @@ function renderPlanCard(t) {
   const cal = calendarDaysBetween(asOf, expiry);
   add("発注する権利行使価格・満期", `<b>${orderStrike}</b>　満期 ${expiry}（${WEEKDAY_JA[weekday(expiry)]}・残り${days}営業日／${cal}暦日）`,
     `${orderStrike} 満期${expiry}（残り${days}営業日）`);
-  add("受取プレミアム（売りの指値）", premium !== null ? `<b>${money(premium)}</b>（1株あたり）＝ 1枚で${usd(premium * SHARES_PER_CONTRACT_ORDER)}${multi(premium * SHARES_PER_CONTRACT_ORDER)}` : NA("「3 注文プラン」で、受取プレミアム額を入力"),
-    premium !== null ? `受取${money(premium)}/株（1枚${usd(premium * 100)}）` : "受取プレミアム 未入力");
+  add("受取プレミアム（売りの指値）", premium !== null ? `<b>${money(premium)}</b>${premTag}（1株あたり）＝ 1枚で${usd(premium * SHARES_PER_CONTRACT_ORDER)}${multi(premium * SHARES_PER_CONTRACT_ORDER)}` : NA("「3 注文プラン」で、受取プレミアム額を入力"),
+    premium !== null ? `受取${money(premium)}/株${premTh !== null ? "(理論値)" : ""}（1枚${usd(premium * 100)}）` : "受取プレミアム 未入力");
   add("枚数", qtyText !== null ? `<b>${qtyText}</b>` : NA("発注枚数を入力"), qtyText !== null ? `枚数${qtyText}` : "枚数 未決定");
   // 利確
   if (premium !== null) {
@@ -2879,10 +2918,13 @@ function renderStressTest(t, price, itmWhen) {
     els.stressMsg.textContent = msg;
     els.stressMsg.hidden = false;
   };
-  const premium = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
+  let premium = t.rrPremium !== null && t.rrPremium > 0 ? t.rrPremium : null;
   const ivSell = t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : null;
   const ivBuy = t.rrIvBuy !== null && t.rrIvBuy > 0 ? t.rrIvBuy / 100 : null;
   if (isSp && !(t.rrSpreadWidth > 0)) { clear("権利行使価格の差額を入力すると表示します。"); return; }
+  // 受取プレミアム額もIVも未入力のときは、理論値(満期と同じ長さのHVから計算)を受取額として使う
+  let premTheory = false;
+  if (premium === null && ivSell === null && t.rrPremium === null) { const th = theoryPremiumOf(t); if (th !== null) { premium = th; premTheory = true; } }
   if (premium === null && ivSell === null) { clear("受取プレミアム額、またはIV（売り建て側）を入力すると表示します。"); return; }
 
   const strikeSell = sellStrikeOf(t, price);
@@ -2946,11 +2988,11 @@ function renderStressTest(t, price, itmWhen) {
   const ivText = meta.source === "input"
     ? `IVは入力値を使っています（売り建て側 ${(meta.ivSell * 100).toFixed(1)}%${isSp ? `、買い建て側 ${(meta.ivBuy * 100).toFixed(1)}%${ivBuy === null ? "（売り建て側と同じ）" : ""}` : ""}）。`
     : `IVは、受取プレミアム額${money(premium)}に合うように逆算した ${(meta.ivSell * 100).toFixed(1)}%（売り脚・買い脚とも同じ）を使っています。`;
-  const receivedText = premium === null
+  const receivedText = (premTheory ? `受取プレミアム額が未入力のため、理論値 ${money(premium)}（満期と同じ長さのHVで計算）を採用しています。` : "") + (premium === null
     ? `受取プレミアム額が未入力のため、IVから計算した理論値 ${money(meta.v0)} を受取額の代わりにしています。`
     : (meta.source === "input" && Math.abs(meta.v0 - premium) > Math.max(0.05, premium * 0.15)
       ? `※入力したIVから計算した現在値（理論値 ${money(meta.v0)}）と、入力した受取プレミアム額 ${money(premium)} が離れています。損益は、入力した受取プレミアム額を基準にしています。`
-      : "");
+      : ""));
   els.stressMsg.hidden = true;
   els.stressFold.hidden = false;
   els.stressFoldSum.textContent = explainFoldLabel(receivedText);
