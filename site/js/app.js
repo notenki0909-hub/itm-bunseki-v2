@@ -81,6 +81,7 @@ function tabRecipe(t) {
     stopPick: t.stopPick,
     planQty: t.planQty,
     buyAtrMult: t.buyAtrMult,
+    stopBasis: t.stopBasis,
     buyRate: t.buyRate,
   };
 }
@@ -116,6 +117,7 @@ function applyRecipe(t, rec) {
     stopPick: rec.stopPick ?? t.stopPick,
     planQty: rec.planQty ?? t.planQty,
     buyAtrMult: rec.buyAtrMult ?? t.buyAtrMult,
+    stopBasis: rec.stopBasis === "mult" ? "mult" : (rec.stopBasis === "cap" ? "cap" : t.stopBasis),
     buyRate: rec.buyRate ?? t.buyRate,
   });
   // 買いページ: 単体、または、買い系スプレッド(ブルコール・ベアプット)
@@ -340,6 +342,7 @@ const els = {
   conclBody: document.getElementById("conclBody"),
   pageNotice: document.getElementById("pageNotice"),
   buyAtrMultSelect: document.getElementById("buyAtrMultSelect"),
+  stopBasisSelect: document.getElementById("stopBasisSelect"),
   buyRateInput: document.getElementById("buyRateInput"),
   buyRateHint: document.getElementById("buyRateHint"),
   buyRateBtn: document.getElementById("buyRateBtn"),
@@ -514,6 +517,7 @@ function newTabState() {
     highsFull: null,  // 高値・安値(買いページだけ。ATRに使う)。closesFullと同じ並び
     lowsFull: null,
     buyAtrMult: DEFAULT_ATR_MULT, // 買いページ: 固定の手仕舞い線のATR倍率
+    stopBasis: "cap",    // 売りページ: ロスカットの逆指値を何で決めるか("cap"＝資金の2%まで(初期値) / "mult"＝受取の1.9〜2倍)
     buyRate: null,        // 買いページ: 金利(年%)。自動入力(米国債利回り)または手入力
     closesFull: null, // フェッチした生データ(最大件数)。期間セレクターはこれをローカルでスライスするだけ
     datesFull: null,  // closesFullと同じ並びの日付文字列
@@ -601,6 +605,7 @@ function switchTab(id) {
   els.rrPremSellInput.value = t.rrPremSell ?? "";
   els.rrPremBuyInput.value = t.rrPremBuy ?? "";
   if (els.buyAtrMultSelect) els.buyAtrMultSelect.value = String(t.buyAtrMult);
+  if (els.stopBasisSelect) els.stopBasisSelect.value = t.stopBasis === "mult" ? "mult" : "cap";
   // トータル資金額(全タブ共通)と発注枚数(タブごと)の入力欄。買いページでは、ここで反映する(売りページは、リスク確認の描画でも反映する)
   els.riskCapitalInput.value = riskCapital() > 0 ? riskCapital() : "";
   els.planQtyInput.value = t.planQty > 0 ? t.planQty : "";
@@ -876,6 +881,7 @@ function onFormChange() {
   t.momentumDirection = els.momentumDirectionSelect.value;
   t.momentumThresholdPct = Number(els.momentumThresholdInput.value) || 0;
   if (els.buyAtrMultSelect) t.buyAtrMult = Number(els.buyAtrMultSelect.value) || DEFAULT_ATR_MULT;
+  if (els.stopBasisSelect) t.stopBasis = els.stopBasisSelect.value === "mult" ? "mult" : "cap";
   updateConditionModeUI(t.conditionMode);
 
   t.rrDepth = els.rrDepthInput.value === "" ? null : Math.max(0, Number(els.rrDepthInput.value));
@@ -1937,7 +1943,7 @@ const SHARES_PER_CONTRACT_ORDER = 100;
 
 // 売り系の「決済の目安」と「満期日の候補」を描画する(講座のルールをそのまま数字にしたもの)。
 //  - 利確: 受取プレミアムの利確割合(基準8割)を残す=買い戻しの指値は 受取×(1−利確割合)
-//  - ロスカット: 受取プレミアムの1.9〜2倍、もしくはトータル投資資金の2%まで(低いほう)の逆指値
+//  - ロスカット: 「損切の基準」で選んだほう(受取プレミアムの1.9〜2倍、または、トータル投資資金の2%まで)の逆指値
 //  - 満期日の候補: 基準日から30〜45暦日後の金曜。2週間(10営業日)前に利確か継続かを判断、3営業日前までに決済
 // プレミアムは1株あたりの額。受取プレミアム未入力のときは、金額の項目を「―」にする。
 function renderOrderExit(t, asOfDate) {
@@ -1950,28 +1956,30 @@ function renderOrderExit(t, asOfDate) {
   const noInput = "受取プレミアム額を入力すると表示";
   const ratioNote = t.rrProfitRatio === null ? `（利確割合が未入力のため、講座の基準${DEFAULT_PROFIT_PERCENT}%で計算）` : "";
 
-  // ロスカットの逆指値: 受取プレミアムの1.9〜2倍、もしくは、トータル投資資金の2%まで(どちらか低いほう)。
-  // 資金の2%の上限は、トータル資金額と発注枚数が入っているときだけ使う。
+  // ロスカットの逆指値: 「損切の基準」(t.stopBasis)で選んだほう。"mult"＝受取プレミアムの1.9〜2倍、"cap"＝トータル投資資金の2%まで。
+  // 資金の2%は、トータル資金額と発注枚数が入っているときだけ計算できる(未入力なら、価格は出さない)。
   const capital = riskCapital();
   const qtyOrder = t.planQty > 0 ? Math.floor(t.planQty) : null;
   const allowed = capital > 0 ? capital * RISK_PCT : null;
   const capLoss = allowed !== null && qtyOrder !== null && qtyOrder >= 1 ? allowed / (SHARES_PER_CONTRACT_ORDER * qtyOrder) : null; // 1株あたりの損失の上限
   const capPrice = hasPremium && capLoss !== null ? premium + capLoss : null; // 損失が資金の2%になる買い戻し価格
-  let stopLo = hasPremium ? premium * STOP_MULTIPLE_MIN : null;
-  let stopHi = hasPremium ? premium * STOP_MULTIPLE_MAX : null;
-  let capApplied = false;
-  if (capPrice !== null) {
-    if (capPrice < stopHi - 1e-9) capApplied = true;
-    stopLo = Math.min(stopLo, capPrice);
-    stopHi = Math.min(stopHi, capPrice);
+  const byCap = t.stopBasis !== "mult";
+  let stopLo = null, stopHi = null;
+  if (hasPremium) {
+    if (byCap) { if (capPrice !== null) { stopLo = capPrice; stopHi = capPrice; } }
+    else { stopLo = premium * STOP_MULTIPLE_MIN; stopHi = premium * STOP_MULTIPLE_MAX; }
   }
+  const hasStop = stopLo !== null;
   const rangeText = (a, b, f) => (Math.abs(a - b) < 0.005 ? f(a) : `${f(a)}〜${f(b)}`);
   const stopSub = !hasPremium ? noInput
-    : capPrice === null
-      ? `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（トータル資金額と枚数を入力すると、資金の${RISK_PCT * 100}%までの上限も反映）`
-      : capApplied
-        ? `損失が資金の${RISK_PCT * 100}%（${usdOf(allowed)}ドル）になる買い戻し価格（${qtyOrder}枚）が、受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍より低いため、こちらを優先`
-        : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（資金の${RISK_PCT * 100}%＝${money(capPrice)}以内に収まっています）`;
+    : byCap
+      ? (hasStop
+        ? `損失が資金の${RISK_PCT * 100}%（${usdOf(allowed)}ドル）になる買い戻し価格（${qtyOrder}枚）`
+        : `資金の${RISK_PCT * 100}%まで：トータル資金額と発注する枚数を入力すると表示`)
+      : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（講座の基準）`
+        + (capPrice === null ? "" : stopHi <= capPrice + 1e-9
+          ? `。損失は資金の${RISK_PCT * 100}%以内に収まっています`
+          : `。ただし、資金の${RISK_PCT * 100}%（買い戻し価格${money(capPrice)}）を超えます`);
 
   const items = [
     {
@@ -1988,19 +1996,19 @@ function renderOrderExit(t, asOfDate) {
     },
     {
       name: "ロスカットの目安となる逆指値",
-      value: hasPremium ? rangeText(stopLo, stopHi, money) : "―",
+      value: hasStop ? rangeText(stopLo, stopHi, money) : "―",
       sub: stopSub,
-      note: "ロスカット（損切り）を逆指値の注文で出すときの価格の目安です。講座の基準は、受取プレミアムの1.9〜2倍、もしくは、トータル投資資金の2%までです（どちらか低いほう）。\n資金の2%の上限は、トータル資金額と発注枚数を入力しているときに反映されます（損失が資金の2%になる買い戻し価格＝受取プレミアム＋資金の2%÷（100株×枚数））。\n現在値がこの価格を超えたときに、買い戻しの注文が出ます。\n逆指値は、発動した後に指定価格より不利な価格で約定することがあります。\nロスカットを入れるかどうか、倍率を何倍にするかは、ご自身のリスク許容度で決めてください。\nサクソバンクでは、利確注文とロスカット注文を同時に出せないため、利確注文を基本にして、ロスカットは株価や証拠金使用率を見ながらご自身で判断します。",
+      note: "ロスカット（損切り）を逆指値の注文で出すときの価格の目安です。価格は、「3 注文プランの入力」の「損切の基準」で選んだほうで決めます。\n・受取プレミアムの1.9〜2倍（講座の基準）：受取プレミアム×1.9〜2。トータル資金額・枚数が未入力でも出ます。入力しているときは、資金の2%以内に収まるかも、価格の下に出します。\n・資金の2%まで：損失が資金の2%になる買い戻し価格＝受取プレミアム＋資金の2%÷（100株×枚数）。トータル資金額と発注枚数を入力しているときに出ます。\n現在値がこの価格を超えたときに、買い戻しの注文が出ます。\n逆指値は、発動した後に指定価格より不利な価格で約定することがあります。\nロスカットを入れるかどうか、どちらの基準にするかは、ご自身のリスク許容度で決めてください。\nサクソバンクでは、利確注文とロスカット注文を同時に出せないため、利確注文を基本にして、ロスカットは株価や証拠金使用率を見ながらご自身で判断します。",
     },
     {
       name: "ロスカット時の損失額",
-      value: hasPremium ? rangeText(stopLo - premium, stopHi - premium, money) : "―",
-      sub: hasPremium ? `100株(1契約)で${rangeText((stopLo - premium) * SHARES_PER_CONTRACT_ORDER, (stopHi - premium) * SHARES_PER_CONTRACT_ORDER, (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 2 }))}ドル` : noInput,
+      value: hasStop ? rangeText(stopLo - premium, stopHi - premium, money) : "―",
+      sub: hasStop ? `100株(1契約)で${rangeText((stopLo - premium) * SHARES_PER_CONTRACT_ORDER, (stopHi - premium) * SHARES_PER_CONTRACT_ORDER, (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 2 }))}ドル` : (hasPremium ? "損切の基準が資金の2%まで：トータル資金額と発注する枚数を入力すると表示" : noInput),
       note: "逆指値の価格で決済できた場合の損失額（1株あたり）です。逆指値の価格−受取プレミアム。\n2倍で決済すると、受け取ったプレミアムと同じ額の損失になります。\n実際の約定価格がずれた場合は、この額と異なります。手数料は含みません。",
     },
   ];
   els.exitChart.innerHTML = hasPremium && premium > 0
-    ? renderExitPriceChart({ premium, target: premium * (1 - ratio / 100), stopLo, stopHi })
+    ? renderExitPriceChart({ premium, target: premium * (1 - ratio / 100), stopLo: hasStop ? stopLo : null, stopHi: hasStop ? stopHi : null })
     : "";
   els.orderExitSummary.innerHTML = items.map((it) => statCardHtml({ ...it, attrs: 'data-target="orderExplain"' })).join("");
 
@@ -4381,6 +4389,7 @@ function init() {
       onFormChange();
     });
   }
+  if (els.stopBasisSelect) els.stopBasisSelect.addEventListener("change", onFormChange);
   if (PAGE === "buy") {
     if (els.buyAtrMultSelect) els.buyAtrMultSelect.addEventListener("change", onFormChange);
     if (els.beBaseCheck) els.beBaseCheck.addEventListener("change", onFormChange);

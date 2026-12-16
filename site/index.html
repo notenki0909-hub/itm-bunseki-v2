@@ -292,6 +292,14 @@
     </div>
         <div class="form-row" data-only="sell">
         <div data-req="rec" class="field">
+          <label for="stopBasisSelect" data-target="orderExplain"
+            data-note="ロスカット（損切り）の逆指値の価格を、何で決めるかを選びます。選んだほうだけを、「このプランの確認」の逆指値の価格と損失額に使います。
+・受取プレミアムの1.9〜2倍：講座の基準です。トータル資金額・枚数が未入力でも、価格が出ます。
+・資金の2%まで：損失が、トータル資金額の2%になる買い戻し価格です。トータル資金額と発注する枚数を入力すると計算します。
+「受取プレミアムの1.9〜2倍」を選んだときも、資金の2%以内に収まるかを、価格の下に出します。">損切の基準</label>
+          <select id="stopBasisSelect"><option value="mult">受取プレミアムの1.9〜2倍（講座の基準）</option><option value="cap" selected>資金の2%まで</option></select>
+        </div>
+        <div data-req="rec" class="field">
           <label for="riskCapitalInput">投資に回せるトータル資金額（ドル）</label>
           <input id="riskCapitalInput" type="number" step="100" min="0" placeholder="例: 50000">
           <span class="field-hint">1回の損切りの上限＝この2%</span>

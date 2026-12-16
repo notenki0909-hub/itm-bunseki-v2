@@ -49,30 +49,31 @@ export function renderExpiryCalendar({ asOf, review, close, expiry }) {
 
 // ---- 買い戻し価格(プレミアム価格)の目盛り: 利確・受取・ロスカットの逆指値 ----
 export function renderExitPriceChart({ premium, target, stopLo, stopHi }) {
-  if (!(premium > 0) || !(stopHi > 0)) return "";
+  if (!(premium > 0)) return "";
+  const hasStop = stopHi > 0 && stopLo > 0; // 損切の基準が「資金の2%まで」で、資金・枚数が未入力のときは、逆指値を描かない
   const W = 420;
   const H = 128;
   const L = 16;
   const R = 16;
-  const max = Math.max(stopHi, premium) * 1.15;
+  const max = Math.max(hasStop ? stopHi : 0, premium, target) * 1.15;
   const X = (v) => L + (v / max) * (W - L - R);
   const barY = 54;
   const barH = 18;
   const text = (x, y, s, color, bold = true) =>
     `<text x="${n1(x)}" y="${y}" font-size="12.5" font-weight="${bold ? 700 : 400}" text-anchor="${anchorAt(x, W)}" fill="${color}">${s}</text>`;
   const tick = (x, y1, y2, color) => `<line x1="${n1(x)}" x2="${n1(x)}" y1="${y1}" y2="${y2}" stroke="${color}" stroke-width="2"/>`;
-  const range = Math.abs(stopHi - stopLo) < 0.005 ? money(stopHi) : `${money(stopLo)}〜${money(stopHi)}`;
-  const lossRange = Math.abs(stopHi - stopLo) < 0.005 ? money(stopHi - premium) : `${money(stopLo - premium)}〜${money(stopHi - premium)}`;
-  const xs = (X(stopLo) + X(stopHi)) / 2;
+  const range = !hasStop ? "" : Math.abs(stopHi - stopLo) < 0.005 ? money(stopHi) : `${money(stopLo)}〜${money(stopHi)}`;
+  const lossRange = !hasStop ? "" : Math.abs(stopHi - stopLo) < 0.005 ? money(stopHi - premium) : `${money(stopLo - premium)}〜${money(stopHi - premium)}`;
+  const xs = hasStop ? (X(stopLo) + X(stopHi)) / 2 : 0;
   let s = `<rect x="${n1(X(0))}" y="${barY}" width="${n1(X(premium) - X(0))}" height="${barH}" fill="var(--gA)" opacity=".35"/>`
     + `<rect x="${n1(X(premium))}" y="${barY}" width="${n1(X(max) - X(premium))}" height="${barH}" fill="var(--gC)" opacity=".3"/>`;
-  if (stopHi - stopLo >= 0.005) s += `<rect x="${n1(X(stopLo))}" y="${barY}" width="${n1(X(stopHi) - X(stopLo))}" height="${barH}" fill="var(--gC)" opacity=".75"/>`;
+  if (hasStop && stopHi - stopLo >= 0.005) s += `<rect x="${n1(X(stopLo))}" y="${barY}" width="${n1(X(stopHi) - X(stopLo))}" height="${barH}" fill="var(--gC)" opacity=".75"/>`;
   // 利確(上)
   s += tick(X(target), barY - 8, barY + barH, "var(--gA)")
     + text(X(target), 20, `利確 ${money(target)}`, "var(--gA)")
     + text(X(target), 36, `利益 ${signed(premium - target)}`, "var(--gA)", false);
   // 逆指値(上)
-  s += tick(X(stopLo), barY - 8, barY + barH, "var(--gC)") + tick(X(stopHi), barY - 8, barY + barH, "var(--gC)")
+  if (hasStop) s += tick(X(stopLo), barY - 8, barY + barH, "var(--gC)") + tick(X(stopHi), barY - 8, barY + barH, "var(--gC)")
     + text(xs, 20, `逆指値 ${range}`, "var(--gC)")
     + text(xs, 36, `損失 −${lossRange}`, "var(--gC)", false);
   // 受取(下)
