@@ -436,6 +436,8 @@ const els = {
   ratioPremHint: document.getElementById("ratioPremHint"),
   ratioSummary: document.getElementById("ratioSummary"),
   ratioActions: document.getElementById("ratioActions"),
+  rrPremiumStrikeNote: document.getElementById("rrPremiumStrikeNote"),
+  ratioNoticeBottom: document.getElementById("ratioNoticeBottom"),
   ratioBody: document.getElementById("ratioBody"),
   ratioNote: document.getElementById("ratioNote"),
   orderLine: document.getElementById("orderLine"),
@@ -2153,6 +2155,7 @@ function ratioSetting(key, def, max) {
 const ratioTargetPct = () => ratioSetting(RATIO_TARGET_KEY, 5, 100);
 const ratioMinPremium = () => ratioSetting(RATIO_MINPREM_KEY, 0.45, 1000);
 
+const PREM_STRIKE_NOTICE = "権利行使価格を変更した場合は、プレミアムを再入力してください。入力が無い場合は理論値を採用します。";
 function renderRatioCard(t) {
   const group = typeGroup(t.typeKey);
   if (group !== "sell") { els.ratioCard.hidden = true; return; }
@@ -2303,9 +2306,20 @@ function renderRatioCard(t) {
     const same = cur && rec.strike === cur.strike;
     els.ratioActions.innerHTML = same
       ? `<span class="field-hint">いまの権利行使価格（${fmtStrike(curK)}）が、推奨の権利行使価格です。</span>`
-      : `<button type="button" class="sp-btn" data-use-strike="${rec.strike}">この権利行使価格（${fmtStrike(rec.strike)}）を採用する</button> <span class="field-hint">「売りの権利行使価格」に入力して、分析をやり直します（いま：${fmtStrike(curK)}${cur && cur.itm !== null ? `、ITM発生率 ${pctText(cur.itm)}` : ""}）。権利行使価格を変更した場合は、プレミアムを再入力してください。入力が無い場合は理論値を採用します。</span>`;
+      : `<button type="button" class="sp-btn" data-use-strike="${rec.strike}">この権利行使価格（${fmtStrike(rec.strike)}）を採用する</button> <span class="field-hint">「売りの権利行使価格」に入力して、分析をやり直します（いま：${fmtStrike(curK)}${cur && cur.itm !== null ? `、ITM発生率 ${pctText(cur.itm)}` : ""}）</span>`;
   } else {
     els.ratioActions.innerHTML = "";
+  }
+  // 権利行使価格を変えたあとの、プレミアムの注意書き(受取プレミアムを入力したときの権利行使価格と、いまの権利行使価格が違うとき、目立たせる)
+  if (t.premStrike === undefined || t.premStrike === null) t.premStrike = curK;
+  const premStale = t.rrPremium !== null && t.rrPremium > 0 && t.premStrike !== curK;
+  const premNoticeText = premStale ? PREM_STRIKE_NOTICE.replace("権利行使価格を変更した場合は、", "") : PREM_STRIKE_NOTICE;
+  const premNoticeHtml = `<div class="notice strike-notice${premStale ? " warn" : ""}">${premStale ? `<b>権利行使価格を${fmtStrike(curK)}に変更しました。</b>` : ""}${premNoticeText}</div>`;
+  els.ratioActions.innerHTML += premNoticeHtml;
+  if (els.ratioNoticeBottom) els.ratioNoticeBottom.innerHTML = premNoticeHtml; // 「採用」ボタンの近く(表の下)にも出す
+  if (els.rrPremiumStrikeNote) {
+    els.rrPremiumStrikeNote.classList.toggle("strike-warn", premStale);
+    els.rrPremiumStrikeNote.textContent = premStale ? `権利行使価格を${fmtStrike(curK)}に変更しました。${premNoticeText}` : premNoticeText;
   }
 
   // 一覧(近い側から)
@@ -4334,6 +4348,10 @@ function init() {
   // 売り・買いの権利行使価格、売り・買いのプレミアム、受取プレミアムの入力方法
   for (const el of [els.rrSellStrikeInput, els.rrBuyStrikeInput, els.rrPremSellInput, els.rrPremBuyInput]) {
     el.addEventListener("input", debounce(onFormChange, 250));
+  }
+  // 受取プレミアムを入力し直したら、そのときの権利行使価格を基準にする(権利行使価格を変えたあとの注意書きを消す)
+  for (const el of [els.rrPremiumInput, els.rrPremSellInput, els.rrPremBuyInput]) {
+    el.addEventListener("input", () => { const t = activeTab(); if (t) t.premStrike = null; });
   }
   const setPremMode = (mode) => {
     const t = activeTab();

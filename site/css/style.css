@@ -738,3 +738,6 @@ body.wiz-open{overflow:hidden}
 .switch-btn:hover{filter:brightness(1.1);text-decoration:none}
 .switch-btn:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
 @media (min-width:601px){.switch-btn{width:auto;display:inline-block;min-width:320px}}
+.strike-notice{margin:8px 0 0;font-size:13px}
+.strike-notice.warn{border-color:#d97706;background:color-mix(in srgb,#d97706 14%,transparent);font-weight:600}
+.field-hint.strike-warn{color:#d97706;font-weight:700}
