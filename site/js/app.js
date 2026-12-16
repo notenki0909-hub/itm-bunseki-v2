@@ -343,6 +343,7 @@ const els = {
   pageNotice: document.getElementById("pageNotice"),
   buyAtrMultSelect: document.getElementById("buyAtrMultSelect"),
   stopBasisSelect: document.getElementById("stopBasisSelect"),
+  stopBasisHint: document.getElementById("stopBasisHint"),
   buyRateInput: document.getElementById("buyRateInput"),
   buyRateHint: document.getElementById("buyRateHint"),
   buyRateBtn: document.getElementById("buyRateBtn"),
@@ -1957,13 +1958,17 @@ function renderOrderExit(t, asOfDate) {
   const ratioNote = t.rrProfitRatio === null ? `（利確割合が未入力のため、講座の基準${DEFAULT_PROFIT_PERCENT}%で計算）` : "";
 
   // ロスカットの逆指値: 「損切の基準」(t.stopBasis)で選んだほう。"mult"＝受取プレミアムの1.9〜2倍、"cap"＝トータル投資資金の2%まで。
-  // 資金の2%は、トータル資金額と発注枚数が入っているときだけ計算できる(未入力なら、価格は出さない)。
+  // 資金の2%は、トータル資金額と発注枚数が入っているときだけ計算できる。「資金の2%まで」を選んでいても、
+  // 未入力のときは、受取プレミアムの1.9〜2倍に切り替えて表示し、切り替えたことを知らせる(入力すると、自動で資金の2%まで)。
   const capital = riskCapital();
   const qtyOrder = t.planQty > 0 ? Math.floor(t.planQty) : null;
   const allowed = capital > 0 ? capital * RISK_PCT : null;
   const capLoss = allowed !== null && qtyOrder !== null && qtyOrder >= 1 ? allowed / (SHARES_PER_CONTRACT_ORDER * qtyOrder) : null; // 1株あたりの損失の上限
   const capPrice = hasPremium && capLoss !== null ? premium + capLoss : null; // 損失が資金の2%になる買い戻し価格
-  const byCap = t.stopBasis !== "mult";
+  const switched = t.stopBasis !== "mult" && capLoss === null; // 資金の2%を計算できないため、1.9〜2倍で表示している
+  const byCap = t.stopBasis !== "mult" && !switched;
+  const missingText = capital > 0 ? "発注する枚数" : "トータル資金額";
+  if (els.stopBasisHint) els.stopBasisHint.textContent = switched ? `${missingText}が未入力のため、いまは受取プレミアムの1.9〜2倍で表示しています（入力すると、資金の${RISK_PCT * 100}%までに切り替わります）` : "";
   let stopLo = null, stopHi = null;
   if (hasPremium) {
     if (byCap) { if (capPrice !== null) { stopLo = capPrice; stopHi = capPrice; } }
@@ -1973,10 +1978,10 @@ function renderOrderExit(t, asOfDate) {
   const rangeText = (a, b, f) => (Math.abs(a - b) < 0.005 ? f(a) : `${f(a)}〜${f(b)}`);
   const stopSub = !hasPremium ? noInput
     : byCap
-      ? (hasStop
-        ? `損失が資金の${RISK_PCT * 100}%（${usdOf(allowed)}ドル）になる買い戻し価格（${qtyOrder}枚）`
-        : `資金の${RISK_PCT * 100}%まで：トータル資金額と発注する枚数を入力すると表示`)
-      : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（講座の基準）`
+      ? `損失が資金の${RISK_PCT * 100}%（${usdOf(allowed)}ドル）になる買い戻し価格（${qtyOrder}枚）`
+      : (switched
+        ? `${missingText}が未入力のため、受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍で表示しています（入力すると、資金の${RISK_PCT * 100}%までに切り替わります）`
+        : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（講座の基準）`)
         + (capPrice === null ? "" : stopHi <= capPrice + 1e-9
           ? `。損失は資金の${RISK_PCT * 100}%以内に収まっています`
           : `。ただし、資金の${RISK_PCT * 100}%（買い戻し価格${money(capPrice)}）を超えます`);
@@ -2003,7 +2008,7 @@ function renderOrderExit(t, asOfDate) {
     {
       name: "ロスカット時の損失額",
       value: hasStop ? rangeText(stopLo - premium, stopHi - premium, money) : "―",
-      sub: hasStop ? `100株(1契約)で${rangeText((stopLo - premium) * SHARES_PER_CONTRACT_ORDER, (stopHi - premium) * SHARES_PER_CONTRACT_ORDER, (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 2 }))}ドル` : (hasPremium ? "損切の基準が資金の2%まで：トータル資金額と発注する枚数を入力すると表示" : noInput),
+      sub: hasPremium ? `100株(1契約)で${rangeText((stopLo - premium) * SHARES_PER_CONTRACT_ORDER, (stopHi - premium) * SHARES_PER_CONTRACT_ORDER, (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 2 }))}ドル` : noInput,
       note: "逆指値の価格で決済できた場合の損失額（1株あたり）です。逆指値の価格−受取プレミアム。\n2倍で決済すると、受け取ったプレミアムと同じ額の損失になります。\n実際の約定価格がずれた場合は、この額と異なります。手数料は含みません。",
     },
   ];
