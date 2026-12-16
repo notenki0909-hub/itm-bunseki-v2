@@ -419,6 +419,7 @@ button:disabled{opacity:.6;cursor:default}
 #rollSummary .stat,#rollItmSummary .stat{max-width:100%;min-width:0}
 .roll-group{border:1px solid var(--line);border-radius:10px;padding:12px 14px 4px;margin-bottom:14px;background:color-mix(in srgb,var(--field) 55%,transparent)}
 .roll-group h3{margin:0 0 10px;font-size:14px}
+.viz-basis{font-weight:700;color:var(--fg)}
 /* 満期日の欄の下に残り日数が出ても、入力欄の上の位置がそろうようにする */
 .roll-group .form-row.roll-basic{align-items:flex-start}
 .field label.roll-key .roll-unit{font-size:12px;font-weight:400;color:var(--muted);margin-left:2px}

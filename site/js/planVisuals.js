@@ -48,7 +48,7 @@ export function renderExpiryCalendar({ asOf, review, close, expiry }) {
 }
 
 // ---- 買い戻し価格(プレミアム価格)の目盛り: 利確・受取・ロスカットの逆指値 ----
-export function renderExitPriceChart({ premium, target, stopLo, stopHi }) {
+export function renderExitPriceChart({ premium, target, stopLo, stopHi, basis = "" }) {
   if (!(premium > 0)) return "";
   const hasStop = stopHi > 0 && stopLo > 0; // 損切の基準が「資金の2%まで」で、資金・枚数が未入力のときは、逆指値を描かない
   const W = 420;
@@ -81,7 +81,7 @@ export function renderExitPriceChart({ premium, target, stopLo, stopHi }) {
     + text(X(premium), barY + barH + 24, `受取 ${money(premium)}（損益ゼロ）`, "var(--fg)");
   s += `<text x="${L}" y="${H - 6}" font-size="11" fill="var(--muted)">← 安く買い戻すほど利益</text>`
     + `<text x="${W - R}" y="${H - 6}" font-size="11" text-anchor="end" fill="var(--muted)">高く買い戻すほど損失 →</text>`;
-  return `<div class="viz-title">買い戻し価格（1株あたりのプレミアム価格）</div>`
+  return `<div class="viz-title">買い戻し価格（1株あたりのプレミアム価格）${basis ? `<span class="viz-basis">　損切の基準：${basis}</span>` : ""}</div>`
     + `<svg class="viz-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="利確・受取・逆指値の価格">${s}</svg>`;
 }
 

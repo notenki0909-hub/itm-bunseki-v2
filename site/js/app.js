@@ -1909,6 +1909,9 @@ function renderOrderCard(t) {
   if (group === "sell") {
     const wari = profitPercentOf(t) / 10;
     parts.push(`${Number.isInteger(wari) ? wari : wari.toFixed(1)}割利確`);
+    // 損切の基準(資金の2%まで を選んでいて、資金か枚数が未入力なら、実際に使っている受取の1.9〜2倍)
+    const capOk = t.stopBasis !== "mult" && riskCapital() > 0 && t.planQty >= 1;
+    parts.push(`損切：${capOk ? `資金の${RISK_PCT * 100}%まで` : `受取の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍`}`);
   }
   els.orderLine.textContent = parts.join("　");
 
@@ -1979,12 +1982,18 @@ function renderOrderExit(t, asOfDate) {
   const stopSub = !hasPremium ? noInput
     : byCap
       ? `損失が資金の${RISK_PCT * 100}%（${usdOf(allowed)}ドル）になる買い戻し価格（${qtyOrder}枚）`
-      : (switched
-        ? `${missingText}が未入力のため、受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍で表示しています（入力すると、資金の${RISK_PCT * 100}%までに切り替わります）`
-        : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍（講座の基準）`)
+      : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍`
         + (capPrice === null ? "" : stopHi <= capPrice + 1e-9
           ? `。損失は資金の${RISK_PCT * 100}%以内に収まっています`
           : `。ただし、資金の${RISK_PCT * 100}%（買い戻し価格${money(capPrice)}）を超えます`);
+
+  // 損切の基準(選んでいるほう)。資金の2%まで を選んでいて、資金か枚数が未入力のときは、1.9〜2倍で表示していることを知らせる
+  const basisName = byCap ? `資金の${RISK_PCT * 100}%まで` : `受取の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍`;
+  const basisSub = byCap
+    ? `トータル資金額の${RISK_PCT * 100}%＝${usdOf(allowed)}ドル（${qtyOrder}枚）を超えない価格`
+    : switched
+      ? `「資金の${RISK_PCT * 100}%まで」を選んでいますが、${missingText}が未入力のため、受取の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍で表示しています（入力すると、切り替わります）`
+      : `講座の基準。受取プレミアム×${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}`;
 
   const items = [
     {
@@ -2000,6 +2009,11 @@ function renderOrderExit(t, asOfDate) {
       note: "利確の支払い価格で決済できた場合に、手元に残る利益額（1株あたり）です。受取プレミアム×利確割合。手数料は含みません。",
     },
     {
+      name: "損切の基準", value: basisName, suffix: switched ? "（切り替え中）" : "",
+      sub: basisSub,
+      note: "ロスカット（損切り）の逆指値の価格を、何で決めているかです。「3 注文プランの入力」の「損切の基準」で選びます。\n・受取の1.9〜2倍：講座の基準です。受取プレミアム×1.9〜2の価格で、損切りします。\n・資金の2%まで：損失が、トータル資金額の2%になる買い戻し価格で、損切りします。トータル資金額と発注枚数を入れると計算できます。\n「資金の2%まで」を選んでいて、トータル資金額か発注枚数が未入力のときは、受取の1.9〜2倍で表示します（入力すると、自動で資金の2%までに切り替わります）。",
+    },
+    {
       name: "ロスカットの目安となる逆指値",
       value: hasStop ? rangeText(stopLo, stopHi, money) : "―",
       sub: stopSub,
@@ -2013,7 +2027,7 @@ function renderOrderExit(t, asOfDate) {
     },
   ];
   els.exitChart.innerHTML = hasPremium && premium > 0
-    ? renderExitPriceChart({ premium, target: premium * (1 - ratio / 100), stopLo: hasStop ? stopLo : null, stopHi: hasStop ? stopHi : null })
+    ? renderExitPriceChart({ premium, target: premium * (1 - ratio / 100), stopLo: hasStop ? stopLo : null, stopHi: hasStop ? stopHi : null, basis: switched ? `${basisName}（${missingText}が未入力のため）` : basisName })
     : "";
   els.orderExitSummary.innerHTML = items.map((it) => statCardHtml({ ...it, attrs: 'data-target="orderExplain"' })).join("");
 
