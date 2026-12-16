@@ -92,6 +92,17 @@ function steps(page) {
         : [field("rrPayPremiumInput"), field("rrRecvPremiumInput")]),
       check: () => (num(page === "sell" ? "rrPremiumInput" : "rrPayPremiumInput") > 0 ? "" : "プレミアムを入れてください。"),
     },
+    // 売りだけ: 受け取ったプレミアムの何%を利益として確定するか(空欄のときは、講座の基準の80%で計算する)
+    ...(page === "sell" ? [{
+      title: "何割利確するかを入れてください",
+      desc: "受け取ったプレミアムのうち、買い戻しで何%を利益にするか（利確割合）です。講座の基準は80%（受取の2割を支払って買い戻す）です。空欄のときは、80%で計算します。",
+      els: () => [field("rrProfitRatioInput")],
+      check: () => {
+        const raw = document.getElementById("rrProfitRatioInput")?.value ?? "";
+        const v = Number(raw);
+        return raw !== "" && !(v >= 0 && v <= 100) ? "利確割合は、0〜100の数字で入れてください。" : "";
+      },
+    }] : []),
     {
       title: "資金と発注する枚数を入れてください",
       desc: page === "sell"
