@@ -86,11 +86,11 @@ function steps(page) {
     },
     {
       title: page === "sell" ? "受け取るプレミアムを入れてください" : "支払うプレミアムを入れてください",
-      desc: page === "sell" ? "1株あたりの価格です。オプション表の価格を入れてください。空欄のまま進むと、理論値を採用します。" : "1株あたりの価格です。オプション表の価格を入れてください。",
+      desc: page === "sell" ? "1株あたりの価格です。オプション表の価格を入れてください。空欄のまま進むと、理論値を採用します。" : "1株あたりの価格です。オプション表の価格を入れてください。空欄のまま進むと、理論値を採用します（実際は、買い気配（Ask）の分だけ高くなりやすいので、できれば入れてください）。",
       els: () => (page === "sell"
         ? [document.querySelector("#planInputsCard .ord-premmode, .wiz-fields .ord-premmode"), field("rrPremiumInput")]
         : [field("rrPayPremiumInput"), field("rrRecvPremiumInput")]),
-      check: () => (page === "sell" || num("rrPayPremiumInput") > 0 ? "" : "プレミアムを入れてください。"), // 売りは、空欄でも進める(理論値を採用)
+      check: () => "", // 売り・買いとも、空欄でも進める(理論値を採用)
     },
     // 売りだけ: 受け取ったプレミアムの何%を利益として確定するか(空欄のときは、講座の基準の80%で計算する)
     ...(page === "sell" ? [{

@@ -1715,7 +1715,9 @@ function lossBasisOf(t) {
 
 // 注文時のプレミアム額。売り系は受取プレミアム額、買い系は支払いプレミアム額。
 function premiumOf(t) {
-  return typeGroup(t.typeKey) === "sell" ? (t.rrPremium !== null ? t.rrPremium : theoryPremiumOf(t)) : payNetOf(t);
+  if (typeGroup(t.typeKey) === "sell") return t.rrPremium !== null ? t.rrPremium : theoryPremiumOf(t);
+  const pn = payNetOf(t);
+  return pn !== null ? pn : buyTheoryPremiumOf(t);
 }
 
 // 売り系で、受取プレミアム額が未入力のときに採用する理論値(1株あたり)。Black-Scholes(金利0・配当なし)。
@@ -1941,7 +1943,7 @@ function renderOrderCard(t) {
     isSp ? labels.spread : labels.naked,
     strikeText,
     `満期まで${t.windowDays}営業日（${shiftTradingDays(dates[dates.length - 1], -t.windowDays)}）`,
-    premium === null ? "プレミアム価格 未入力" : `プレミアム価格${fmt(premium)}ドル${group === "sell" && t.rrPremium === null ? "（理論値）" : ""}`,
+    premium === null ? "プレミアム価格 未入力" : `プレミアム価格${fmt(premium)}ドル${(group === "sell" ? t.rrPremium === null : payNetOf(t) === null) ? "（理論値）" : ""}`,
   ];
   if (group === "sell") {
     const wari = profitPercentOf(t) / 10;
@@ -3529,7 +3531,7 @@ function renderPremiumJudge(t, price, strike, hv) {
   const el = els.premJudge;
   if (!el) return;
   const premium = hasPrem(t) ? payNetOf(t) : null;
-  if (premium === null || hv === null || buySpreadPending(t)) { el.textContent = ""; el.className = "field-hint"; return; }
+  if (premium === null || hv === null || buySpreadPending(t)) { el.textContent = premium === null ? buyTheoryText(t) : ""; el.className = "field-hint"; return; }
   const K2 = buySecondStrike(t, strike);
   const kind = buyKindOf(t);
   const T = t.windowDays / TRADING_DAYS_PER_YEAR;
@@ -3645,6 +3647,30 @@ function payNetOf(t) {
   if (p === null || p === undefined) return null;
   if (PAGE === "buy" && t.rrVariant === "spread" && t.rrRecvPremium > 0) return Math.round((p - t.rrRecvPremium) * 100) / 100;
   return p;
+}
+// 買い: 支払いプレミアム額(正味)が未入力のときに採用する理論値(1株あたり)。IVは、入力したIV(なければ、直近20営業日のHV×1.15の仮定。リスク確認の表と同じ)。
+// スプレッドは、売り側の権利行使価格(差額)が必要。計算できないときはnull。
+function buyTheoryPremiumOf(t) {
+  if (PAGE !== "buy" || typeGroup(t.typeKey) !== "buy" || !t.closesFull) return null;
+  const v = viewDataOf(t);
+  if (!v.closes || v.closes.length < 25 || !(t.windowDays > 0)) return null;
+  const price = v.closes[v.closes.length - 1];
+  const strike = effStrikeOf(t, price);
+  const K2 = buySecondStrike(t, strike);
+  if (t.rrVariant === "spread" && K2 === null) return null;
+  const ivIn = t.rrIvSell !== null && t.rrIvSell > 0 ? t.rrIvSell / 100 : null;
+  const iv = ivIn !== null ? ivIn : assumedIvAt(v.closes, v.closes.length - 1);
+  if (!(iv > 0)) return null;
+  const p = legWorth(buyKindOf(t), price, strike, K2, t.windowDays / TRADING_DAYS_PER_YEAR, iv, rateOf(t), buySkew(t, strike));
+  return p > 0.005 ? Math.round(p * 100) / 100 : null;
+}
+// 買い: 支払いプレミアム額が未入力で、理論値を採用しているときの説明(採用していないときは空)
+function buyTheoryText(t) {
+  if (PAGE !== "buy" || payNetOf(t) !== null) return "";
+  const v = buyTheoryPremiumOf(t);
+  if (v === null) return "";
+  const src = t.rrIvSell !== null && t.rrIvSell > 0 ? `入力したIV ${t.rrIvSell}%` : "仮定のIV（直近20営業日のHV×1.15）";
+  return `支払いプレミアム額が未入力なので、理論値 ${v.toFixed(2)} を採用しています（${src}で計算）。実際は、買い気配（Ask）の分だけ高くなりやすいので、できれば支払いプレミアム額を入れてください。`;
 }
 // 買い系スプレッド: 売り側の権利行使価格(差額から決まる。コールは買い側より高く、プットは低い)。単体・未入力はnull
 function buySecondStrike(t, strike) {
@@ -3925,7 +3951,10 @@ function renderBuyPlan(t, price, strike, asOfDate) {
   const type = OPTION_TYPES[t.typeKey];
   const expiry = shiftTradingDays(asOfDate, -t.windowDays);
   const bl = band.buyLine;
-  const premium = payNetOf(t) !== null && payNetOf(t) > 0 ? payNetOf(t) : null;
+  const premInput = payNetOf(t) !== null && payNetOf(t) > 0 ? payNetOf(t) : null;
+  const premTh = premInput === null && payNetOf(t) === null ? buyTheoryPremiumOf(t) : null; // 未入力のとき、理論値を採用する
+  const premium = premInput !== null ? premInput : premTh;
+  const premTag = premTh !== null ? "（理論値・支払いプレミアム額が未入力のため）" : "";
   const capital = riskCapital();
   const ask = (m) => `―（${m}を入力）`;
   const money = (x) => x.toLocaleString("ja-JP", { maximumFractionDigits: 2 });
@@ -3952,7 +3981,7 @@ function renderBuyPlan(t, price, strike, asOfDate) {
   } else {
     add("発注する権利行使価格・満期", `権利行使価格 ${fmtStrike(strike)}（終値の${(strike / price * 100).toFixed(1)}%）　満期 ${expiry}（残り${t.windowDays}営業日）`);
   }
-  add("支払いプレミアム（買いの指値）", premium === null ? ask("支払いプレミアム額") : (isSpread && t.rrRecvPremium > 0
+  add("支払いプレミアム（買いの指値）", premium === null ? ask("支払いプレミアム額") : premTh !== null ? `指値 ${money(premium)}${premTag}${isSpread ? "（差し引き後の正味）" : ""}　（1枚 ${money(premium * 100)}ドル）` : (isSpread && t.rrRecvPremium > 0
     ? `正味 ${money(premium)} ＝ 買い側の支払い ${money(t.rrPayPremium)} − 売り側の受取 ${money(t.rrRecvPremium)}　（1枚 ${money(premium * 100)}ドル）`
     : `指値 ${money(premium)}${isSpread ? "（差し引き後の正味）" : ""}　（1枚 ${money(premium * 100)}ドル）`));
   if (isSpread) {
@@ -4151,7 +4180,7 @@ function renderVerdict(t) {
       add("warn", "損失の大きさ", `単体のコール売りは、損失に上限がありません。損切りの目安${lim ? `（買い戻し価格 ${lim}。${qtyTxt}で資金の2%＝${usd(allowed)}）` : "（資金の2%まで）"}を、先に決めておきます`, riskHref, SEC.risk);
     }
   } else {
-    const pay = payNetOf(t);
+    const pay = premiumOf(t);
     const br = lastBuyRisk;
     if (!(pay > 0)) add("na", "損失の大きさ", "支払いプレミアム額を入れると判定します", riskHref, SEC.risk);
     else {
