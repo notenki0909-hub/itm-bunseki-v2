@@ -436,6 +436,7 @@ const els = {
   ratioPremHint: document.getElementById("ratioPremHint"),
   ratioSummary: document.getElementById("ratioSummary"),
   ratioActions: document.getElementById("ratioActions"),
+  orderWarnNote: document.getElementById("orderWarnNote"),
   orderTheoryNote: document.getElementById("orderTheoryNote"),
   rrPremiumStrikeNote: document.getElementById("rrPremiumStrikeNote"),
   ratioNoticeBottom: document.getElementById("ratioNoticeBottom"),
@@ -1910,7 +1911,10 @@ function renderOrderCard(t) {
   if (showMaxLoss) {
     const width = lossBasisOf(t);
     const pmL = premiumOf(t);
-    if (width !== null && pmL !== null) {
+    if (width !== null && pmL !== null && pmL >= width - 1e-9) {
+      els.orderMaxLoss.textContent = "―";
+      els.orderMaxLossHint.textContent = `受取${fmt(pmL)}が差額${fmt(width)}以上のため、計算できません（入力を確認）`;
+    } else if (width !== null && pmL !== null) {
       els.orderMaxLoss.textContent = fmt(width - pmL);
       els.orderMaxLossHint.textContent = `差額${fmt(width)}−受取${fmt(pmL)}${t.rrPremium === null ? "（理論値）" : ""}`;
     } else {
@@ -1983,41 +1987,72 @@ const SHARES_PER_CONTRACT_ORDER = 100;
 //  - ロスカット: 「損切の基準」で選んだほう(受取プレミアムの1.9〜2倍、または、トータル投資資金の2%まで)の逆指値
 //  - 満期日の候補: 基準日から30〜45暦日後の金曜。2週間(10営業日)前に利確か継続かを判断、3営業日前までに決済
 // プレミアムは1株あたりの額。受取プレミアム未入力のときは、金額の項目を「―」にする。
-function renderOrderExit(t, asOfDate) {
+// 売りの損切(ロスカット)の計算を1か所にまとめる。「このプランの確認」と「注文まとめ」は、どちらもこの結果を使う。
+// ・損切の基準(t.stopBasis): "mult"＝受取の1.9〜2倍、"cap"＝トータル資金額の2%まで(資金か枚数が未入力のときは、1.9〜2倍に切り替える)
+// ・買い戻し価格の上限: スプレッドは権利行使価格の差額、プット売りは権利行使価格(コール売りは上限なし)。逆指値がこれ以上のときは、届かないので「不要」とし、損失は最大損失とする。
+// ・受取プレミアム額が上限(差額)以上のときは、入力が不自然なので、損切は計算しない(invalid)。
+function sellStopPlanOf(t) {
   const premTheory = t.rrPremium === null && theoryPremiumOf(t) !== null; // 受取プレミアム額が未入力のとき、理論値を採用する
   const premium = premTheory ? theoryPremiumOf(t) : t.rrPremium;
-  if (els.orderTheoryNote) { els.orderTheoryNote.textContent = theoryPremiumText(t); els.orderTheoryNote.hidden = !premTheory; }
-  const ratio = profitPercentOf(t);
   const hasPremium = premium !== null && premium >= 0;
+  const ratio = profitPercentOf(t);
+  const capital = riskCapital();
+  const qty = t.planQty > 0 ? Math.floor(t.planQty) : null;
+  const allowed = capital > 0 ? capital * RISK_PCT : null;
+  const capLoss = allowed !== null && qty !== null && qty >= 1 ? allowed / (SHARES_PER_CONTRACT_ORDER * qty) : null; // 1株あたりの損失の上限
+  const capPrice = hasPremium && capLoss !== null ? premium + capLoss : null; // 損失が資金の2%になる買い戻し価格
+  const switched = t.stopBasis !== "mult" && capLoss === null; // 資金の2%を計算できないため、1.9〜2倍で表示している
+  const byCap = t.stopBasis !== "mult" && !switched;
+  const missingText = capital > 0 ? "発注する枚数" : "トータル資金額";
+  const { closes } = viewDataOf(t);
+  const price = closes && closes.length ? closes[closes.length - 1] : null;
+  let maxBuyback = null;
+  if (t.rrVariant === "spread") { if (t.rrSpreadWidth > 0) maxBuyback = t.rrSpreadWidth; }
+  else if (price !== null && OPTION_TYPES[t.typeKey].itmWhen === "below") maxBuyback = sellStrikeOf(t, price);
+  const invalid = hasPremium && maxBuyback !== null && premium >= maxBuyback - 1e-9;
+  let stopLo = null, stopHi = null;
+  if (hasPremium && !invalid) {
+    if (byCap) { if (capPrice !== null) { stopLo = capPrice; stopHi = capPrice; } }
+    else { stopLo = premium * STOP_MULTIPLE_MIN; stopHi = premium * STOP_MULTIPLE_MAX; }
+  }
+  const rawLo = stopLo, rawHi = stopHi;
+  let unreachable = false, clamped = false;
+  if (stopLo !== null && maxBuyback !== null) {
+    if (stopLo >= maxBuyback - 1e-9) unreachable = true;
+    else if (stopHi > maxBuyback) { stopHi = maxBuyback; clamped = true; }
+  }
+  const maxLoss = hasPremium && !invalid && maxBuyback !== null ? maxBuyback - premium : null; // 1株あたりの最大損失
+  const lossLo = stopLo === null ? null : unreachable ? maxLoss : stopLo - premium;
+  const lossHi = stopHi === null ? null : unreachable ? maxLoss : stopHi - premium;
+  return { premTheory, premium, hasPremium, ratio, capital, qty, allowed, capLoss, capPrice, switched, byCap, missingText, maxBuyback, invalid, stopLo, stopHi, rawLo, rawHi, unreachable, clamped, maxLoss, lossLo, lossHi };
+}
+
+function renderOrderExit(t, asOfDate) {
+  const P = sellStopPlanOf(t);
+  const { premTheory, premium, hasPremium, ratio, capital, allowed, capPrice, switched, byCap, missingText, stopLo, stopHi } = P;
+  const qtyOrder = P.qty;
+  if (els.orderTheoryNote) { els.orderTheoryNote.textContent = theoryPremiumText(t); els.orderTheoryNote.hidden = !premTheory; }
   const money = (v) => v.toFixed(2);
   const perContract = (v) => (v * SHARES_PER_CONTRACT_ORDER).toLocaleString("ja-JP", { maximumFractionDigits: 2 });
   const usdOf = (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 0 });
   const noInput = "受取プレミアム額を入力すると表示";
   const ratioNote = (premTheory ? "（受取は理論値）" : "") + (t.rrProfitRatio === null ? `（利確割合が未入力のため、講座の基準${DEFAULT_PROFIT_PERCENT}%で計算）` : "");
-
-  // ロスカットの逆指値: 「損切の基準」(t.stopBasis)で選んだほう。"mult"＝受取プレミアムの1.9〜2倍、"cap"＝トータル投資資金の2%まで。
-  // 資金の2%は、トータル資金額と発注枚数が入っているときだけ計算できる。「資金の2%まで」を選んでいても、
-  // 未入力のときは、受取プレミアムの1.9〜2倍に切り替えて表示し、切り替えたことを知らせる(入力すると、自動で資金の2%まで)。
-  const capital = riskCapital();
-  const qtyOrder = t.planQty > 0 ? Math.floor(t.planQty) : null;
-  const allowed = capital > 0 ? capital * RISK_PCT : null;
-  const capLoss = allowed !== null && qtyOrder !== null && qtyOrder >= 1 ? allowed / (SHARES_PER_CONTRACT_ORDER * qtyOrder) : null; // 1株あたりの損失の上限
-  const capPrice = hasPremium && capLoss !== null ? premium + capLoss : null; // 損失が資金の2%になる買い戻し価格
-  const switched = t.stopBasis !== "mult" && capLoss === null; // 資金の2%を計算できないため、1.9〜2倍で表示している
-  const byCap = t.stopBasis !== "mult" && !switched;
-  const missingText = capital > 0 ? "発注する枚数" : "トータル資金額";
+  // 入力の見直しを促す警告(受取が差額以上・利確割合が両端)
+  const warns = [];
+  if (P.invalid) warns.push(`受取プレミアム額（${money(premium)}）が、${t.rrVariant === "spread" ? "権利行使価格の差額" : "権利行使価格"}（${money(P.maxBuyback)}）以上です。${t.rrVariant === "spread" ? "スプレッドの受取は、差額より小さくなります。" : ""}入力を確認してください（損切は計算していません）。`);
+  if (t.rrProfitRatio !== null && t.rrProfitRatio <= 0) warns.push("利確割合が0%です。受取の全額を支払って決済する（利益が出ない）設定です。");
+  if (t.rrProfitRatio !== null && t.rrProfitRatio >= 100) warns.push("利確割合が100%です。買い戻しの指値が0.00になり、約定しません。講座の基準は80%です。");
+  if (els.orderWarnNote) { els.orderWarnNote.innerHTML = warns.join("<br>"); els.orderWarnNote.hidden = warns.length === 0; }
   if (els.stopBasisHint) els.stopBasisHint.textContent = switched ? `${missingText}が未入力のため、いまは受取プレミアムの1.9〜2倍で表示しています（入力すると、資金の${RISK_PCT * 100}%までに切り替わります）` : "";
-  let stopLo = null, stopHi = null;
-  if (hasPremium) {
-    if (byCap) { if (capPrice !== null) { stopLo = capPrice; stopHi = capPrice; } }
-    else { stopLo = premium * STOP_MULTIPLE_MIN; stopHi = premium * STOP_MULTIPLE_MAX; }
-  }
-  const hasStop = stopLo !== null;
+  const hasStop = stopLo !== null && !P.unreachable;
   const rangeText = (a, b, f) => (Math.abs(a - b) < 0.005 ? f(a) : `${f(a)}〜${f(b)}`);
   const stopSub = !hasPremium ? noInput
+    : P.invalid ? "受取プレミアム額が上限（差額）以上のため、計算できません"
+    : P.unreachable ? `買い戻し価格は、${t.rrVariant === "spread" ? "差額" : "権利行使価格"}（${money(P.maxBuyback)}）を超えません。${byCap ? "資金の2%" : "受取の1.9〜2倍"}の水準（${rangeText(P.rawLo, P.rawHi, money)}）には届かないため、逆指値は不要です（最大損失で止まります）`
     : byCap
       ? `損失が資金の${RISK_PCT * 100}%（${usdOf(allowed)}ドル）になる買い戻し価格（${qtyOrder}枚）`
       : `受取${money(premium)}の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍`
+        + (P.clamped ? `。上限は${t.rrVariant === "spread" ? "差額" : "権利行使価格"}（${money(P.maxBuyback)}）までです` : "")
         + (capPrice === null ? "" : stopHi <= capPrice + 1e-9
           ? `。損失は資金の${RISK_PCT * 100}%以内に収まっています`
           : `。ただし、資金の${RISK_PCT * 100}%（買い戻し価格${money(capPrice)}）を超えます`);
@@ -2050,14 +2085,14 @@ function renderOrderExit(t, asOfDate) {
     },
     {
       name: "ロスカットの目安となる逆指値",
-      value: hasStop ? rangeText(stopLo, stopHi, money) : "―",
+      value: P.unreachable ? "不要" : hasStop ? rangeText(stopLo, stopHi, money) : "―",
       sub: stopSub,
       note: "ロスカット（損切り）を逆指値の注文で出すときの価格の目安です。価格は、「3 注文プランの入力」の「損切の基準」で選んだほうで決めます。\n・受取プレミアムの1.9〜2倍（講座の基準）：受取プレミアム×1.9〜2。トータル資金額・枚数が未入力でも出ます。入力しているときは、資金の2%以内に収まるかも、価格の下に出します。\n・資金の2%まで：損失が資金の2%になる買い戻し価格＝受取プレミアム＋資金の2%÷（100株×枚数）。トータル資金額と発注枚数を入力しているときに出ます。\n現在値がこの価格を超えたときに、買い戻しの注文が出ます。\n逆指値は、発動した後に指定価格より不利な価格で約定することがあります。\nロスカットを入れるかどうか、どちらの基準にするかは、ご自身のリスク許容度で決めてください。\nサクソバンクでは、利確注文とロスカット注文を同時に出せないため、利確注文を基本にして、ロスカットは株価や証拠金使用率を見ながらご自身で判断します。",
     },
     {
       name: "ロスカット時の損失額",
-      value: hasStop ? rangeText(stopLo - premium, stopHi - premium, money) : "―",
-      sub: hasPremium ? `100株(1契約)で${rangeText((stopLo - premium) * SHARES_PER_CONTRACT_ORDER, (stopHi - premium) * SHARES_PER_CONTRACT_ORDER, (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 2 }))}ドル` : noInput,
+      value: P.lossLo !== null ? rangeText(P.lossLo, P.lossHi, money) : "―",
+      sub: !hasPremium ? noInput : P.lossLo !== null ? `${P.unreachable ? "最大損失（差額−受取）で止まります。" : ""}100株(1契約)で${rangeText(P.lossLo * SHARES_PER_CONTRACT_ORDER, P.lossHi * SHARES_PER_CONTRACT_ORDER, (v) => v.toLocaleString("ja-JP", { maximumFractionDigits: 2 }))}ドル` : "―",
       note: "逆指値の価格で決済できた場合の損失額（1株あたり）です。逆指値の価格−受取プレミアム。\n2倍で決済すると、受け取ったプレミアムと同じ額の損失になります。\n実際の約定価格がずれた場合は、この額と異なります。手数料は含みません。",
     },
   ];
@@ -2232,7 +2267,15 @@ function renderRatioCard(t) {
       });
     }
   }
-  els.ratioPremHint.textContent = ivs
+  // 受取プレミアム額もIVも未入力のときは、満期と同じ長さのHVを一律のIVとみなした理論値で並べる(プランが採用する理論値と同じ考え方)
+  if (!ivs && inputPrem === null && inputIv === null && t.rrPremium === null && hv !== null && (!isSp || width > 0)) {
+    const nowSellH = sellStrikeOf(t, price);
+    const nowBuyH = buyStrikeOf(nowSellH);
+    if (nowBuyH === null || nowBuyH > 0) ivs = { source: "hv", sellIv: hv, buyIv: hv };
+  }
+  els.ratioPremHint.textContent = ivs && ivs.source === "hv"
+    ? `受取プレミアム額が未入力なので、プレミアム価格は、満期と同じ長さのHV（${(hv * 100).toFixed(1)}%）を一律のIVとみなした理論値です（「3 注文プラン」の理論値と同じ）。`
+    : ivs
     ? `プレミアム価格は、${ivs.source === "input" ? `入力したIV（売り建て側 ${(ivs.sellIv * 100).toFixed(1)}%${isSp && t.rrIvBuy > 0 ? `、買い建て側 ${(ivs.buyIv * 100).toFixed(1)}%` : ""}）` : `入力した受取プレミアム額から逆算したIV ${(ivs.sellIv * 100).toFixed(1)}%`}${isSp ? `と、差額${width}ドル` : ""}から計算した理論値です（IVはどの権利行使価格も同じとみなします）。実際のオプションチェーンの値とは、ずれます。`
     : isSp && !(width > 0)
       ? "プレミアム価格を表示するには、「3 注文プラン」で、権利行使価格の差額を入力してください。"
@@ -2844,36 +2887,64 @@ function renderPlanCard(t) {
   } else {
     add("利確（買い戻しの指値）", NA("受取プレミアム額を入力"), "利確 未計算");
   }
-  // 損切り
-  const p = ctx.picked;
-  if (ctx.limitValue !== null) {
-    add("損切り（資金の2%まで）", `買い戻し価格が <b>${money(ctx.limitValue)}</b> に達したら、買い戻して損切り（${qty}枚で、損失が${usd(ctx.allowed)}＝資金の${RISK_PCT * 100}%）`,
-      `損切り 買い戻し価格${money(ctx.limitValue)}に達したら（${qty}枚で損失${usd(ctx.allowed)}＝資金の${RISK_PCT * 100}%）`);
+  // 損切り(「このプランの確認」と同じ計算＝sellStopPlanOf。損切の基準の選択に従う)
+  const SP = sellStopPlanOf(t);
+  const rangeT = (lo, hi, f) => (Math.abs(lo - hi) < 0.005 ? f(lo) : `${f(lo)}〜${f(hi)}`);
+  const per100 = (v) => v * SHARES_PER_CONTRACT_ORDER;
+  const basisLabel = SP.byCap ? `資金の${RISK_PCT * 100}%まで` : `受取の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍`;
+  const swHtml = SP.switched ? `<br><span class="plan-na">※「資金の${RISK_PCT * 100}%まで」を選んでいますが、${SP.missingText}が未入力のため、受取の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍で表示しています</span>` : "";
+  const swText = SP.switched ? `（${SP.missingText}が未入力のため、受取の${STOP_MULTIPLE_MIN}〜${STOP_MULTIPLE_MAX}倍で表示）` : "";
+  const limitName = SP.maxBuyback === null ? "" : (isSp ? "差額" : "権利行使価格");
+  const stopHead = `損切り（${basisLabel}）`;
+  if (premium === null) {
+    add(stopHead, NA("受取プレミアム額を入力"), "損切り 未計算");
+  } else if (SP.invalid) {
+    add(stopHead, NA(`受取プレミアム額が上限（${limitName}${money(SP.maxBuyback)}）以上です。入力を確認`), "損切り 未計算（受取が上限以上）");
+  } else if (SP.unreachable) {
+    add(stopHead, `<b>逆指値は不要</b>です。買い戻し価格は${limitName}（${money(SP.maxBuyback)}）を超えないため、${basisLabel}の水準（${rangeT(SP.rawLo, SP.rawHi, money)}）には届きません。最大損失（${money(SP.maxLoss)}/株）で止まります${swHtml}`,
+      `損切り 逆指値は不要（買い戻しは${limitName}${money(SP.maxBuyback)}を超えない。最大損失${money(SP.maxLoss)}/株）${swText}`);
+  } else if (SP.stopLo !== null) {
+    add(stopHead, `買い戻し価格が <b>${rangeT(SP.stopLo, SP.stopHi, money)}</b> に達したら、買い戻して損切り${SP.byCap ? `（${SP.qty}枚で、損失が${usd(SP.allowed)}＝資金の${RISK_PCT * 100}%）` : ""}${SP.clamped ? `（上限は${limitName}${money(SP.maxBuyback)}）` : ""}${swHtml}`,
+      `損切り 買い戻し価格${rangeT(SP.stopLo, SP.stopHi, money)}に達したら${SP.byCap ? `（${SP.qty}枚で損失${usd(SP.allowed)}＝資金の${RISK_PCT * 100}%）` : ""}${swText}`);
   } else {
-    add("損切り（資金の2%まで）", NA("トータル資金額と発注枚数を入力"), "損切り 未計算");
+    add(stopHead, NA("トータル資金額と発注枚数を入力"), "損切り 未計算");
   }
+  const lossLoV = SP.lossLo, lossHiV = SP.lossHi;
+  if (lossHiV !== null) {
+    add("損切りしたときの損失", `${rangeT(lossLoV, lossHiV, money)}/株 ＝ 1枚で${rangeT(per100(lossLoV), per100(lossHiV), usd)}${qty !== null && qty !== 1 ? `、<b>${qty}枚で${rangeT(per100(lossLoV) * qty, per100(lossHiV) * qty, usd)}</b>` : ""}${SP.unreachable ? "（最大損失）" : ""}`,
+      `損切り損失${rangeT(lossLoV, lossHiV, money)}/株（1枚${rangeT(per100(lossLoV), per100(lossHiV), usd)}${qty !== null ? `、${qty}枚${rangeT(per100(lossLoV) * qty, per100(lossHiV) * qty, usd)}` : ""}）`);
+  }
+  // 資金に対する損失・リスクリワード(損失は、範囲のときは大きいほう＝厳しいほうで見る)
+  if (SP.capital > 0 && qty !== null && qty >= 1 && lossHiV !== null) {
+    const totalLoss = per100(lossHiV) * qty;
+    const pctLoss = totalLoss / SP.capital;
+    const ok = totalLoss <= SP.allowed + 1e-9;
+    add("資金に対する損失", `資金${usd(SP.capital)}に対して <b>${(pctLoss * 100).toFixed(2)}%</b>（上限${RISK_PCT * 100}%＝${usd(SP.allowed)}）→ ${ok ? "<b>上限以内</b>" : "<b class=\"plan-ng\">上限を超えています</b>"}`,
+      `資金に対する損失${(pctLoss * 100).toFixed(2)}%（上限${RISK_PCT * 100}%）${ok ? "上限以内" : "上限超過"}`);
+  } else {
+    add("資金に対する損失", NA(SP.capital > 0 ? (qty === null || qty < 1 ? "発注枚数を入力" : "損切が計算できません") : "トータル資金額を入力"), "資金に対する損失 未計算");
+  }
+  if (premium !== null && lossHiV !== null && lossHiV > 0) {
+    const rrV = (premium * ratioP / 100) / lossHiV;
+    add("リスクリワード", `損失：利益 ＝ <b>1：${rrV.toFixed(2)}</b>${lossLoV !== lossHiV && Math.abs(lossLoV - lossHiV) >= 0.005 ? "（損失は、大きいほうで計算）" : ""}`, `リスクリワード 1:${rrV.toFixed(2)}`);
+  } else {
+    add("リスクリワード", NA(premium === null ? "受取プレミアム額が必要" : SP.invalid ? "受取プレミアム額を確認" : "損切が計算できる条件が必要"), "リスクリワード 未計算");
+  }
+  // 参考: ストレステストの表で選んだ場面(損切の基準とは別の、場面の確認)
+  const p = ctx.picked;
   if (p) {
+    const sceneLoss = ctx.sceneLossPerShare;
+    const sceneOver = sceneLoss !== null && SP.allowed !== null && qty !== null && qty >= 1 && per100(sceneLoss) * qty > SP.allowed + 1e-9;
+    const sceneTail = sceneLoss !== null ? `　この場面の損失 ${money(sceneLoss)}/株 ＝ 1枚で${usd(per100(sceneLoss))}${qty !== null && qty !== 1 ? `、${qty}枚で${usd(per100(sceneLoss) * qty)}` : ""}${sceneOver ? "。<b class=\"plan-ng\">資金の2%を超えます</b>" : ""}` : "";
+    const sceneText = sceneLoss !== null ? `、この場面の損失${money(sceneLoss)}/株${sceneOver ? "（資金の2%超）" : ""}` : "";
     if (p.scene === "time") {
-      add("設定した損切ライン", `株価が変わらないまま、<b>${ivUpWord(p.ivUp)}</b>・${p.remainName}（残り${p.remain}営業日）の状態。買い戻し価格は <b>${money(p.value)}</b>`,
-        `設定した損切ライン 株価変わらず・${ivUpWord(p.ivUp)}・残り${p.remain}営業日、買い戻し${money(p.value)}`);
+      add("参考：選んだ場面（リスク確認）", `株価が変わらないまま、<b>${ivUpWord(p.ivUp)}</b>・${p.remainName}（残り${p.remain}営業日）の状態。買い戻し価格は <b>${money(p.value)}</b>${sceneTail}`,
+        `参考 場面: 株価変わらず・${ivUpWord(p.ivUp)}・残り${p.remain}営業日、買い戻し${money(p.value)}${sceneText}`);
     } else {
-      add("設定した損切ライン", `株価が <b>${money(p.price)}</b>（現在値から${p.shock >= 0 ? "+" : "−"}${Math.abs(p.shock * 100).toFixed(1)}%）まで${isPut ? "下がった" : "上がった"}状態${p.ivUp > 0 ? `・IVが＋${Math.round(p.ivUp * 100)}ポイント` : ""}。買い戻し価格は <b>${money(p.value)}</b>`,
-        `設定した損切ライン 株価${money(p.price)}（${p.shock >= 0 ? "+" : "−"}${Math.abs(p.shock * 100).toFixed(1)}%）${p.ivUp > 0 ? `・IV＋${Math.round(p.ivUp * 100)}pt` : ""}、買い戻し${money(p.value)}`);
+      add("参考：選んだ場面（リスク確認）", `株価が <b>${money(p.price)}</b>（現在値から${p.shock >= 0 ? "+" : "−"}${Math.abs(p.shock * 100).toFixed(1)}%）まで${isPut ? "下がった" : "上がった"}状態${p.ivUp > 0 ? `・IVが＋${Math.round(p.ivUp * 100)}ポイント` : ""}。買い戻し価格は <b>${money(p.value)}</b>${sceneTail}`,
+        `参考 場面: 株価${money(p.price)}（${p.shock >= 0 ? "+" : "−"}${Math.abs(p.shock * 100).toFixed(1)}%）${p.ivUp > 0 ? `・IV＋${Math.round(p.ivUp * 100)}pt` : ""}、買い戻し${money(p.value)}${sceneText}`);
     }
   }
-  if (ctx.lossPerShare !== null) {
-    add("損切りしたときの損失", `${money(ctx.lossPerShare)}/株 ＝ 1枚で${usd(ctx.lossPerContract)}${qty !== null && qty !== 1 ? `、<b>${qty}枚で${usd(ctx.totalLoss)}</b>` : ""}${p ? "（選んだ場面の損失）" : ""}`,
-      `損切り損失${money(ctx.lossPerShare)}/株（1枚${usd(ctx.lossPerContract)}${qty !== null ? `、${qty}枚${usd(ctx.totalLoss)}` : ""}）`);
-  }
-  // 資金に対する損失・リスクリワード
-  if (ctx.capital > 0 && ctx.lossPctOfCapital !== null) {
-    const ok = ctx.totalLoss <= ctx.allowed + 1e-9;
-    add("資金に対する損失", `資金${usd(ctx.capital)}に対して <b>${(ctx.lossPctOfCapital * 100).toFixed(2)}%</b>（上限${RISK_PCT * 100}%＝${usd(ctx.allowed)}）→ ${ok ? "<b>上限以内</b>" : "<b class=\"plan-ng\">上限を超えています</b>"}`,
-      `資金に対する損失${(ctx.lossPctOfCapital * 100).toFixed(2)}%（上限${RISK_PCT * 100}%）${ok ? "上限以内" : "上限超過"}`);
-  } else {
-    add("資金に対する損失", NA("トータル資金額を入力"), "資金に対する損失 未計算");
-  }
-  add("リスクリワード", ctx.rr !== null ? `損失：利益 ＝ <b>1：${ctx.rr.toFixed(2)}</b>` : NA("発注枚数・トータル資金額・受取プレミアム額が必要"), ctx.rr !== null ? `リスクリワード 1:${ctx.rr.toFixed(2)}` : "リスクリワード 未計算");
   // 判断日
   const reviewDate = days > 10 ? shiftTradingDays(expiry, 10) : null;
   const closeDate = shiftTradingDays(expiry, 3);
@@ -3955,9 +4026,10 @@ const SELL_JUMPS = {
   "受取プレミアム（売りの指値）": [["受取プレミアム", "rrPremiumInput"]],
   "枚数": [["枚数", "planQtyInput"]],
   "利確（買い戻しの指値）": [["利確割合", "rrProfitRatioInput"]],
-  "損切り（資金の2%まで）": [["トータル資金額", "riskCapitalInput"], ["枚数", "planQtyInput"]],
-  "設定した損切ライン": [["損切ラインの表", "riskCard"]],
-  "損切りしたときの損失": [["損切ラインの表", "riskCard"]],
+  "損切り（資金の2%まで）": [["損切の基準", "stopBasisSelect"], ["トータル資金額", "riskCapitalInput"], ["枚数", "planQtyInput"]],
+  "損切り（受取の1.9〜2倍）": [["損切の基準", "stopBasisSelect"], ["受取プレミアム", "rrPremiumInput"]],
+  "参考：選んだ場面（リスク確認）": [["損切ラインの表", "riskCard"]],
+  "損切りしたときの損失": [["損切の基準", "stopBasisSelect"]],
   "資金に対する損失": [["トータル資金額", "riskCapitalInput"]],
   "日程の目安": [["満期日", "windowDateInput"]],
 };

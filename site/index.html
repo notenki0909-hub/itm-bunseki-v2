@@ -350,6 +350,7 @@
         <div data-only="sell">
       <h3 style="margin:14px 0 8px;font-size:14px">決済の目安（利確・ロスカット）</h3>
       <p class="notice strike-notice warn" id="orderTheoryNote" hidden></p>
+      <p class="notice strike-notice warn" id="orderWarnNote" hidden></p>
       <div id="exitChart" class="viz"></div>
       <div class="summary" id="orderExitSummary"></div>
 
@@ -662,7 +663,7 @@ OTM表示のバーの色は、OTM率の7段階（0〜60%、60〜70%、70〜80%�
     <div class="body">
   <div id="planCard" class="card in-sec" hidden>
     <h2 style="margin:0 0 6px;font-size:16px">注文まとめ（P売り注文・利確・損切り）</h2>
-    <p class="sub" style="margin:0 0 10px">分析結果をもとに、最終的にどのような注文を出すかを、1か所にまとめます。受取プレミアム・設定した損切ライン（ストレステストの表で選択）・トータル資金額を入力すると、利確・損切りの指値、枚数、リスクリワードが埋まります。</p>
+    <p class="sub" style="margin:0 0 10px">分析結果をもとに、最終的にどのような注文を出すかを、1か所にまとめます。受取プレミアム（空欄は理論値）・損切の基準・トータル資金額と発注枚数を入れると、利確・損切りの指値、損失、リスクリワードが埋まります。ストレステストの表で選んだ場面は、参考として添えます。</p>
     <div class="volatility-wrap"><table class="volatility-table plan-table"><tbody id="planBody"></tbody></table></div>
     <div style="margin-top:10px"><button type="button" class="sp-btn" id="planCopyBtn">まとめをコピー</button> <span class="field-hint" id="planCopyHint"></span></div>
   </div>
